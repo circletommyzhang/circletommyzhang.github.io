@@ -1,0 +1,67 @@
+.article-reading .article-entry.marked-body.interview-spacing {
+  --paragraph-gap: 12px;
+  --group-gap: 6px;
+  color: #424242;
+  font-size: 15px;
+  line-height: 1.4;
+}
+.article-reading .article-entry.marked-body.interview-spacing > :is(p, ul, ol, figure, .article-group) {
+  margin: 0 0 var(--paragraph-gap);
+}
+.article-reading .article-entry.marked-body.interview-spacing > :last-child {
+  margin-bottom: 0;
+}
+.article-reading .article-entry.marked-body.interview-spacing > h2 {
+  font-size: 24px;
+  font-weight: 700;
+  margin-bottom: 8px;
+}
+.article-reading .article-entry.marked-body.interview-spacing > h2:first-child {
+  margin-top: 0;
+}
+.article-reading .article-entry.marked-body.interview-spacing h3 {
+  font-size: 16px;
+  line-height: 24px;
+  margin: 20px 0 8px;
+}
+.article-reading .article-entry.marked-body.interview-spacing > h2 + h3 {
+  margin-top: 12px;
+}
+.article-reading .article-entry.marked-body.interview-spacing strong {
+  font-weight: 700;
+}
+.article-reading .article-entry.marked-body.interview-spacing ul {
+  list-style-type: square;
+}
+.article-reading .article-entry.marked-body.interview-spacing li {
+  margin: 0;
+}
+.article-reading .article-entry.marked-body.interview-spacing li + li {
+  margin-top: var(--group-gap);
+}
+.article-reading .article-entry.marked-body.interview-spacing > hr {
+  background: #d1d1d1;
+  height: 3px;
+  margin: 24px 0;
+}
+.article-reading .article-entry.marked-body.interview-spacing figure img {
+  display: block;
+}
+.article-reading .article-entry.marked-body.interview-spacing .article-group > :is(p, ul, ol, figure, h3) {
+  margin: 0;
+}
+.article-reading .article-entry.marked-body.interview-spacing .article-group > :is(p, ul, ol, figure, h3) + :is(p, ul, ol, figure, h3) {
+  margin-top: var(--group-gap);
+}
+.article-reading .article-entry.marked-body.interview-spacing .list-detail {
+  display: block;
+  margin-top: var(--group-gap);
+}
+@media (max-width: 767px) {
+  .article-reading .article-entry.marked-body.interview-spacing {
+    font-size: 16px;
+  }
+  .article-reading .article-entry.marked-body.interview-spacing > h2 {
+    font-size: 21px;
+  }
+}
