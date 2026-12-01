@@ -40,3 +40,11 @@
     overflow-y: auto;
   }
 }
+
+@media (min-width: 992px) {
+  .main-nav > li > a {
+    min-height: 38px;
+    margin: 2px 0;
+    padding: 7px 12px !important;
+  }
+}
