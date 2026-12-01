@@ -396,7 +396,8 @@
     } catch (error) { message(feedback, errorText(error), true); }
   }
   async function article() {
-    let path; try { path = decodeURI(location.pathname); } catch (_) { path = location.pathname; }
+    const articlePath = root.dataset.articlePath || location.pathname;
+    let path; try { path = decodeURI(articlePath); } catch (_) { path = articlePath; }
     path = path.replace(/index\.html$/, '').replace(/\/?$/, '/');
     const title = document.querySelector('.article-title')?.textContent.trim() || document.title.split('|')[0].trim();
     root.append(node('h2', '', '评论'), node('p', 'qa-muted', '欢迎交流。评论审核后公开，张振可以在这里回复你。'));
