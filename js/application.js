@@ -2,6 +2,20 @@ $(function() {
   // bootstrap tooltip
   $('[data-toggle="tooltip"]').tooltip();
 
+  // Reserve the rendered footer height, including any wrapped text.
+  var siteFooter = document.querySelector('body > .footer');
+  if (siteFooter) {
+    var measureFooter = function() {
+      document.body.style.setProperty('--site-footer-height', siteFooter.getBoundingClientRect().height + 'px');
+    };
+    measureFooter();
+    if (window.ResizeObserver) {
+      new ResizeObserver(measureFooter).observe(siteFooter);
+    } else {
+      window.addEventListener('resize', measureFooter);
+    }
+  }
+
   // slimscroll
   if (typeof $.fn.slimScroll != 'undefined') {
     $(".sidebar .slimContent").slimScroll({

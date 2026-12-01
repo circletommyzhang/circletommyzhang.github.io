@@ -18,3 +18,25 @@
 .sidebar-form .btn{color:#777;background:transparent}
 @media(max-width:767px){.header{background:#f7f7f5}.main-nav{padding:8px 12px!important}.main-nav>li>a{min-height:46px}.sidebar-form{margin:9px 45px 9px 0}.navbar-toggle{border-radius:8px}.navbar-toggle:hover{background:#eaeae7}}
 @media(prefers-reduced-motion:reduce){.main-nav>li>a{transition:none}}
+
+/* The fixed sidebar scrolls above the footer rather than underneath it. */
+@media (min-width: 768px) {
+  body > .header {
+    bottom: var(--site-footer-height, 90px);
+  }
+  body > .footer {
+    background-color: #f7f7f5;
+  }
+}
+@media (min-width: 768px) and (max-width: 991px) {
+  body > .header {
+    bottom: var(--site-footer-height, 205px);
+  }
+}
+@media (max-width: 767px) {
+  #main-navbar {
+    max-height: calc(100vh - 64px);
+    max-height: calc(100dvh - 64px);
+    overflow-y: auto;
+  }
+}
