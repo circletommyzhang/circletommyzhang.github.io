@@ -95,25 +95,35 @@
   function commentForm(container, context, list, reload) {
     const inline = Boolean(context.inlineParent);
     const isAnswer = !!context.id && !context.path && !inline;
-    const section = node('section', inline ? 'qa-inline-comment' : 'qa-section');
-    if (!inline) section.append(node('h2', '', context.management ? '以站长身份回复' : isAnswer ? '我来回答' : '留下评论'));
+    const compactAnswer = isAnswer && !context.management && mode === 'questions';
+    const section = node('section', compactAnswer ? 'qa-compact-answer' : inline ? 'qa-inline-comment' : 'qa-section');
+    if (!inline && !compactAnswer) section.append(node('h2', '', context.management ? '以站长身份回复' : isAnswer ? '我来回答' : '留下评论'));
     const form = node('form', 'qa-form'); form.method = 'post';
-    const bodyWrap = node('div');
+    const editorClass = compactAnswer ? 'qa-composer qa-answer-editor' : '';
+    const bodyWrap = node('div', editorClass);
     const bodyId = context.formId || 'qa-comment-body';
-    const bodyLabel = node('label', inline ? 'sr-only' : '', isAnswer ? '你的回答' : '评论内容'); bodyLabel.htmlFor = bodyId;
+    const bodyLabel = node('label', inline || compactAnswer ? 'sr-only' : '', isAnswer ? '你的回答' : '评论内容'); bodyLabel.htmlFor = bodyId;
     const body = node('textarea'); body.id = bodyId; body.required = true; body.maxLength = 6000;
-    body.rows = inline ? 1 : 5;
+    body.rows = inline ? 1 : compactAnswer ? 2 : 5;
     if (inline) body.placeholder = '写评论';
+    if (compactAnswer) body.placeholder = '写回答';
     bodyWrap.append(bodyLabel, body);
     const replyContext = node('div', 'qa-reply-context'); replyContext.hidden = true;
     let parent = context.inlineParent || null, replyItem = null;
     const feedback = node('div'); feedback.setAttribute('role', 'status'); feedback.setAttribute('aria-live', 'polite');
-    const actions = node('div', 'qa-actions');
     function adminSendLabel(target) { return target && target.status !== 'published' ? '审核通过并回复' : '发布回复'; }
     const submit = node('button', 'qa-primary', context.management ? adminSendLabel(context.adminTarget) : isAnswer ? '提交回答' : '提交评论'); submit.type = 'submit';
-    actions.append(submit);
-    if (!inline) actions.append(node('span', 'qa-note', context.management ? '以“猎头张振”身份发布。' : isAnswer ? '回答审核后显示。' : '评论审核后显示。'));
-    form.append(replyContext, bodyWrap, actions, feedback); section.append(form); container.append(section);
+    form.append(replyContext, bodyWrap);
+    if (compactAnswer) {
+      const toolbar = node('div', 'qa-composer-toolbar');
+      toolbar.append(submit); bodyWrap.append(toolbar);
+    } else {
+      const actions = node('div', 'qa-actions');
+      actions.append(submit);
+      if (!inline) actions.append(node('span', 'qa-note', context.management ? '以“猎头张振”身份发布。' : isAnswer ? '回答审核后显示。' : '评论审核后显示。'));
+      form.append(actions);
+    }
+    form.append(feedback); section.append(form); container.append(section);
     if (!inline) markdownTools(body);
     function setReply(item) {
       parent = item.id; replyItem = item; replyContext.replaceChildren(node('span', '', '回复 ' + item.nickname + ' '));
@@ -537,22 +547,82 @@
     }
     return box;
   }
+  function questionSearch(getPage, onSubmit, currentTerm) {
+    const trigger = $('#qa-search-open'), dialog = $('#qa-search-dialog');
+    const field = $('#qa-search-input'), preview = $('#qa-search-preview');
+    const title = $('#qa-search-preview-title'), status = $('#qa-search-status');
+    const showAll = $('#qa-search-all');
+    let timer, revision = 0;
+    function readQuery() { return field.value.trim().slice(0, 80); }
+    function update(delay = 0) {
+      clearTimeout(timer);
+      const version = ++revision, query = readQuery();
+      title.textContent = query ? '匹配的公开问题' : '最近公开问题';
+      preview.replaceChildren();
+      status.textContent = '正在搜索…';
+      showAll.hidden = true;
+      timer = setTimeout(async () => {
+        try {
+          const matches = await getPage(1, query);
+          if (version !== revision) return;
+          matches.slice(0, 5).forEach(item => {
+            const link = node('a', 'qa-search-hit');
+            link.href = '/qa/?id=' + encodeURIComponent(item.id);
+            const heading = item.title || questionSummary(item.body) || '查看问题';
+            const body = String(item.body || '').replace(/^#{1,3}\s+/gm, '').replace(/\*\*/g, '').replace(/\s+/g, ' ').trim();
+            const position = query ? body.toLowerCase().indexOf(query.toLowerCase()) : -1;
+            const start = Math.max(0, position - 18);
+            const snippet = (start ? '…' : '') + body.slice(start, start + 130);
+            link.append(node('span', 'qa-search-hit-title', heading));
+            if (snippet && snippet !== heading) link.append(node('span', 'qa-search-snippet', snippet));
+            preview.append(link);
+          });
+          status.textContent = matches.length ? '' : query ? '没有找到包含这个关键词的公开问题。' : '暂时还没有公开问题。';
+          showAll.hidden = !query || matches.length <= 5;
+        } catch (_) {
+          if (version === revision) status.textContent = '搜索暂时不可用，请稍后再试。';
+        }
+      }, delay);
+    }
+    trigger.addEventListener('click', () => {
+      field.value = currentTerm();
+      dialog.showModal(); field.select(); update();
+    });
+    $('#qa-search-close').addEventListener('click', () => dialog.close());
+    dialog.addEventListener('click', event => { if (event.target === dialog) dialog.close(); });
+    dialog.addEventListener('keydown', event => {
+      if (event.key !== 'Escape' || event.isComposing) return;
+      event.preventDefault(); dialog.close();
+    });
+    dialog.addEventListener('close', () => { clearTimeout(timer); revision++; trigger.focus(); });
+    field.addEventListener('input', () => update(220));
+    $('#qa-search-form').addEventListener('submit', event => {
+      event.preventDefault(); const query = readQuery(); dialog.close(); onSubmit(query);
+    });
+    return term => { trigger.textContent = term || '输入关键词寻找类似问题'; };
+  }
   async function questionList() {
     const list = $('#qa-list'), feedback = $('#qa-list-feedback'), pager = $('#qa-pagination');
     const previous = $('#qa-prev'), next = $('#qa-next'), pageLabel = $('#qa-page-label');
-    const searchForm = $('#qa-search-form'), searchField = $('#qa-search-input');
     const params = new URLSearchParams(location.search);
     let term = (params.get('q') || '').trim().slice(0, 80);
     let page = Math.max(1, Math.min(5000, Number.parseInt(params.get('page'), 10) || 1));
     let loading = false; const pages = new Map();
-    searchField.value = term;
+    const updateSearch = questionSearch(getPage, query => load(1, true, query), () => term);
+    updateSearch(term);
 
     function getPage(n, query) {
       const key = JSON.stringify([query, n]);
       const args = { p_offset: (n - 1) * 20 };
       if (query) args.p_query = query;
-      if (!pages.has(key)) pages.set(key, rpc(query ? 'search_questions' : 'list_questions', args)
-        .catch(error => { pages.delete(key); throw error; }));
+      if (!pages.has(key)) {
+        if (pages.size >= 40) pages.delete(pages.keys().next().value);
+        const request = rpc(query ? 'search_questions' : 'list_questions', args).catch(error => {
+          if (pages.get(key) === request) pages.delete(key);
+          throw error;
+        });
+        pages.set(key, request);
+      }
       return pages.get(key);
     }
     async function load(target = page, scroll = false, query = term) {
@@ -563,7 +633,7 @@
       try {
         let data = await getPage(target, query);
         if (!data.length && target > 1) { target = 1; data = await getPage(target, query); }
-        page = target; term = query; searchField.value = term;
+        page = target; term = query; updateSearch(term);
         feedCleanups.splice(0).forEach(cleanup => cleanup()); answerJobs.splice(0); list.replaceChildren();
         data.forEach(item => list.append(feedQuestion(item)));
         feedback.replaceChildren();
@@ -592,10 +662,6 @@
         feedback.append(button('重新加载', () => load(target, scroll, query), 'qa-feed-action'));
       } finally { loading = false; }
     }
-    searchForm.addEventListener('submit', event => {
-      event.preventDefault();
-      load(1, true, searchField.value.trim().slice(0, 80));
-    });
     previous.addEventListener('click', () => load(page - 1, true));
     next.addEventListener('click', () => load(page + 1, true));
     const form = $('#qa-question-form'), feedbackForm = $('#qa-question-feedback');

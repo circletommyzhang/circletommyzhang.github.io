@@ -45,7 +45,7 @@
   
   
 <meta name="generator" content="Hexo 5.4.2"><link rel="stylesheet" href="/css/quill.core.css">
-<link rel="stylesheet" href="/css/qa.css?v=20261203-search-preview">
+<link rel="stylesheet" href="/css/qa.css?v=20261203-compact-answer">
 <link rel="stylesheet" href="/css/interface.css?v=20261202-sidebar-compact">
 </head>
 
@@ -211,10 +211,18 @@
 <main class="main qa-main hrqa" data-hrqa="questions" data-share-preview-id="cc6af318-6a28-4fa6-828a-a2c0464c602a" role="main">
 <div id="qa-home">
   <header class="qa-header"><div class="qa-heading-row"><h1>向我提问</h1>
-<form id="qa-search-form" class="qa-question-search" role="search" action="/qa/" method="get">
-<input id="qa-search-input" name="q" type="search" aria-label="搜索公开问题" placeholder="输入关键词寻找类似问题" maxlength="80">
-<button type="submit">搜索</button>
-</form></div><p>你可以在这里提问任何猎头+AI的问题。包括：从 BD、找人、沟通、谈判、挖痛点、offer谈判、职业规划、AI、猎头管理到各种疑难杂症……大家一起回答大家的问题，一起进步。</p></header>
+<button id="qa-search-open" class="qa-question-search" type="button" aria-haspopup="dialog" aria-controls="qa-search-dialog" aria-label="搜索公开问题">输入关键词寻找类似问题</button></div><p>你可以在这里提问任何猎头+AI的问题。包括：从 BD、找人、沟通、谈判、挖痛点、offer谈判、职业规划、AI、猎头管理到各种疑难杂症……大家一起回答大家的问题，一起进步。</p></header>
+  
+  <dialog id="qa-search-dialog" class="qa-search-dialog" aria-label="搜索公开问题">
+    <form id="qa-search-form" class="qa-search-bar" role="search" action="/qa/" method="get">
+      <input id="qa-search-input" name="q" type="search" aria-label="搜索公开问题" placeholder="输入关键词寻找类似问题" maxlength="80" autofocus>
+      <button id="qa-search-close" type="button" aria-label="关闭搜索">×</button>
+    </form>
+    <h2 id="qa-search-preview-title">最近公开问题</h2>
+    <div class="qa-search-results" id="qa-search-preview" aria-labelledby="qa-search-preview-title"></div>
+    <div id="qa-search-status" class="qa-search-status" role="status"></div>
+    <button id="qa-search-all" class="qa-search-all" type="submit" form="qa-search-form" hidden>查看全部结果</button>
+  </dialog>
   <section aria-label="提问">
   <form id="qa-question-form" class="qa-form" method="post">
     <label for="qa-question-body">你的问题</label>
@@ -313,7 +321,7 @@ window.addEventListener('load', function () {
 <script defer src="/js/quill.js"></script>
 <script defer src="/js/rich-editor.js?v=20261105-rich"></script>
 <script defer src="/js/qa-config.js"></script>
-<script defer src="/js/qa.js?v=20261203-search-preview"></script>
+<script defer src="/js/qa.js?v=20261203-compact-answer"></script>
 
 </body>
 </html>
