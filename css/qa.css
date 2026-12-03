@@ -93,3 +93,17 @@
 .qa-share-option{position:relative;display:inline-flex}
 .qa-share-copied{position:absolute;z-index:2;bottom:calc(100% + 5px);left:50%;transform:translateX(-50%);white-space:nowrap;pointer-events:none}
 .qa-share-copied:not(:empty){padding:4px 8px;border-radius:6px;background:#333;color:#fff;font-size:13px;line-height:1.4}
+
+/* Inline comments belong to the answer being discussed. */
+.qa-inline-comment{max-width:540px;margin:10px 0 1px}
+.qa-answer-replies{margin-top:14px;padding-left:12px;border-left:2px solid #eeeee8}
+.qa-answer-replies:empty{display:none}
+.qa-feed-answer.qa-answer-reply{padding:8px 0;border-top:0}
+.qa-answer-reply .qa-feed-meta{margin-bottom:2px}
+.qa-inline-comment .qa-form{grid-template-columns:minmax(0,1fr) auto;align-items:start;gap:6px 8px;margin:0}
+.qa-inline-comment .qa-form > [role=status]{grid-column:1/-1}
+.qa-inline-comment .qa-form > [role=status]:empty{display:none}
+.qa-inline-comment .qa-feedback{margin:1px 0 0;padding:6px 8px;font-size:13px}
+.hrqa .qa-inline-comment textarea{display:block;min-height:38px;max-height:150px;field-sizing:content;padding:7px 10px;border:1px solid #d8d8d3;border-radius:7px;font-size:14px;line-height:22px}
+.hrqa .qa-inline-comment textarea:focus{border-color:#94948d;outline-offset:1px}
+.hrqa .qa-inline-comment button.qa-primary{min-height:38px;padding:6px 10px;border-radius:7px;font-size:14px}

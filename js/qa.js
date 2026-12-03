@@ -91,24 +91,28 @@
     try { return await action(); } finally { controls.forEach(c => { c.disabled = false; }); editors.forEach(e => e.enable(true)); }
   }
   function commentForm(container, context, list, reload) {
-    const section = node('section', 'qa-section');
-    const isAnswer = !!context.id && !context.path;
-    section.append(node('h2', '', context.management ? '以站长身份回复' : isAnswer ? '参与回答' : '留下评论'));
+    const inline = Boolean(context.inlineParent);
+    const isAnswer = !!context.id && !context.path && !inline;
+    const section = node('section', inline ? 'qa-inline-comment' : 'qa-section');
+    if (!inline) section.append(node('h2', '', context.management ? '以站长身份回复' : isAnswer ? '我来回答' : '留下评论'));
     const form = node('form', 'qa-form'); form.method = 'post';
     const bodyWrap = node('div');
     const bodyId = context.formId || 'qa-comment-body';
-    const bodyLabel = node('label', '', isAnswer ? '你的回答' : '评论内容'); bodyLabel.htmlFor = bodyId;
-    const body = node('textarea'); body.id = bodyId; body.required = true; body.maxLength = 6000; body.rows = 5;
+    const bodyLabel = node('label', inline ? 'sr-only' : '', isAnswer ? '你的回答' : '评论内容'); bodyLabel.htmlFor = bodyId;
+    const body = node('textarea'); body.id = bodyId; body.required = true; body.maxLength = 6000;
+    body.rows = inline ? 1 : 5;
+    if (inline) body.placeholder = '写评论';
     bodyWrap.append(bodyLabel, body);
     const replyContext = node('div', 'qa-reply-context'); replyContext.hidden = true;
-    let parent = null, replyItem = null;
+    let parent = context.inlineParent || null, replyItem = null;
     const feedback = node('div'); feedback.setAttribute('role', 'status'); feedback.setAttribute('aria-live', 'polite');
     const actions = node('div', 'qa-actions');
     function adminSendLabel(target) { return target && target.status !== 'published' ? '审核通过并回复' : '发布回复'; }
     const submit = node('button', 'qa-primary', context.management ? adminSendLabel(context.adminTarget) : isAnswer ? '提交回答' : '提交评论'); submit.type = 'submit';
-    actions.append(submit, node('span', 'qa-note', context.management ? '以“猎头张振”身份发布。' : isAnswer ? '回答审核后显示。' : '评论审核后显示。'));
+    actions.append(submit);
+    if (!inline) actions.append(node('span', 'qa-note', context.management ? '以“猎头张振”身份发布。' : isAnswer ? '回答审核后显示。' : '评论审核后显示。'));
     form.append(replyContext, bodyWrap, actions, feedback); section.append(form); container.append(section);
-    markdownTools(body);
+    if (!inline) markdownTools(body);
     function setReply(item) {
       parent = item.id; replyItem = item; replyContext.replaceChildren(node('span', '', '回复 ' + item.nickname + ' '));
       replyContext.append(button('取消回复', () => { parent = null; replyItem = null; replyContext.hidden = true; if (context.management) submit.textContent = adminSendLabel(context.adminTarget); }, 'qa-reply'));
@@ -116,8 +120,7 @@
       replyContext.hidden = false; focusEditor(body);
       form.scrollIntoView({ behavior: 'smooth', block: 'center' });
     }
-    list.setReply = setReply;
-    list.clearReply = () => { parent = null; replyItem = null; replyContext.hidden = true; };
+    if (list) list.setReply = setReply;
     form.addEventListener('submit', event => {
       event.preventDefault();
       if (!form.reportValidity() || !validateEditors(form)) return;
@@ -132,7 +135,7 @@
               p_thread_id: context.id || null, p_article_path: context.path || null,
               p_article_title: context.title || null, p_parent_id: parent });
           }
-          setEditorValue(body, ''); parent = null; replyContext.hidden = true;
+          setEditorValue(body, ''); parent = context.inlineParent || null; replyContext.hidden = true;
           message(feedback, '已提交，审核通过后就会显示。');
           if (reload) await reload();
         } catch (error) { message(feedback, errorText(error), true); }
@@ -320,25 +323,25 @@
     const row = node('div', 'qa-feed-row'), content = node('div', 'qa-feed-content');
     row.append(avatar(false), content); box.append(row);
     content.append(feedMeta(item, item.kind === 'article' ? '文章：' : '提问：'));
-    const questionView = expandableText(item.kind === 'article' ? item.title : item.body, item.id, null, management ? '查看更多' : '显示更多');
+    const actions = node('div', management ? 'qa-feed-actions' : 'qa-public-actions qa-question-actions');
+    const questionView = expandableText(item.kind === 'article' ? item.title : item.body, item.id,
+      management ? null : actions, management ? '查看更多' : '显示更多');
     content.append(questionView);
     if (management && item.kind !== 'article') adminActions(item, 'question', questionView, content, management);
     const answers = node('div', 'qa-feed-answers'), state = node('div'), formHost = node('div', 'qa-feed-form');
     state.setAttribute('role', 'status'); formHost.hidden = true;
-    const actions = node('div', 'qa-feed-actions');
     let formMade = false;
     function ensureForm() {
       if (!formMade) { commentForm(formHost, { id: item.id, formId: 'qa-answer-' + item.id, management: !!management, adminTarget: management && item.kind !== 'article' ? { id: item.id, type: 'question', status: item.status } : null }, answers, management ? management.reload : null); formMade = true; }
       formHost.hidden = false; participate.setAttribute('aria-expanded', 'true');
       participate.textContent = '收起输入框';
     }
-    const participate = button(management ? '回复' : '参与回答', () => {
+    const participate = button(management ? '回复' : '我来回答', () => {
       if (!formHost.hidden) {
         formHost.hidden = true; participate.setAttribute('aria-expanded', 'false');
-        participate.textContent = management ? '回复' : '参与回答';
+        participate.textContent = management ? '回复' : '我来回答';
       } else {
         ensureForm();
-        if (!management) answers.clearReply();
         focusEditor($('textarea', formHost));
       }
     }, 'qa-feed-action');
@@ -346,8 +349,9 @@
     participate.setAttribute('aria-controls', formHost.id);
     participate.setAttribute('aria-expanded', 'false');
     actions.append(participate);
-    content.append(answers, state, actions, formHost);
-    actions.hidden = !management && (initial?.message_count ?? item.comment_count ?? 0) > 0;
+    if (management) content.append(answers, state, actions, formHost);
+    else content.append(actions, formHost, answers, state);
+    const renderedAnswers = new Set(), replyGroups = new Map();
     let messages = [], count = 0;
     const moreAnswers = button('查看更多回答', async () => {
       moreAnswers.disabled = true;
@@ -361,29 +365,61 @@
       } catch (error) { message(state, errorText(error), true); }
       finally { moreAnswers.disabled = false; }
     }, 'qa-feed-action');
-    content.insertBefore(moreAnswers, actions); moreAnswers.hidden = true;
+    if (management) content.insertBefore(moreAnswers, actions);
+    else content.append(moreAnswers);
+    moreAnswers.hidden = true;
     function drawAnswers() {
-      answers.replaceChildren(); const byId = new Map(messages.map(m => [m.id, m]));
+      const byId = new Map(messages.map(m => [m.id, m]));
       const answerLikes = [];
       messages.forEach(m => {
+        if (renderedAnswers.has(m.id)) return;
         const answer = node('div', 'qa-feed-row qa-feed-answer'), body = node('div', 'qa-feed-content');
-        answer.append(avatar(m.is_owner), body); body.append(feedMeta(m, m.parent_id ? '回复：' : '回答：'));
-        if (m.parent_id && byId.has(m.parent_id)) body.append(node('div', 'qa-quote', '回复 ' + byId.get(m.parent_id).nickname + '：' + byId.get(m.parent_id).body.slice(0, 120)));
+        const parent = byId.get(m.parent_id);
+        const replyGroup = management ? null : replyGroups.get(m.parent_id);
+        const role = !m.parent_id ? '回答：' : !management && parent ? '回复 ' + parent.nickname + '：' : '回复：';
+        answer.append(avatar(m.is_owner), body); body.append(feedMeta(m, role));
+        if (management && parent) body.append(node('div', 'qa-quote', '回复 ' + parent.nickname + '：' + parent.body.slice(0, 120)));
         const answerTools = management ? null : node('div', 'qa-public-actions');
         const answerView = expandableText(m.body, m.id, answerTools, management ? '查看更多' : '显示更多'); body.append(answerView);
-        const reply = button(management ? '回复' : '评论', () => { ensureForm(); answers.setReply(m); }, 'qa-feed-action');
         if (management) {
           adminActions(m, 'comment', answerView, body, management);
-          body.append(reply);
+          body.append(button('回复', () => { ensureForm(); answers.setReply(m); }, 'qa-feed-action'));
         } else {
           answer.id = 'answer-' + m.id;
           body.append(answerTools);
+          const inlineHost = node('div');
+          inlineHost.id = 'inline-comment-' + m.id;
+          inlineHost.hidden = true;
+          const reply = button('评论', () => {
+            if (!inlineHost.firstChild) {
+              commentForm(inlineHost, {
+                id: item.id, inlineParent: m.id, formId: 'comment-body-' + m.id,
+              }, null, null);
+            }
+            inlineHost.hidden = !inlineHost.hidden;
+            reply.setAttribute('aria-expanded', String(!inlineHost.hidden));
+            if (!inlineHost.hidden) $('textarea', inlineHost).focus();
+          });
+          reply.setAttribute('aria-controls', inlineHost.id);
+          reply.setAttribute('aria-expanded', 'false');
           answerLikes.push(addAnswerActions(answerTools, m, item.id, reply));
+          body.append(inlineHost);
         }
-        answers.append(answer);
+        if (replyGroup) {
+          answer.classList.add('qa-answer-reply');
+          replyGroup.append(answer);
+          replyGroups.set(m.id, replyGroup);
+        } else {
+          answers.append(answer);
+          if (!management) {
+            const group = node('div', 'qa-answer-replies');
+            body.append(group);
+            replyGroups.set(m.id, group);
+          }
+        }
+        renderedAnswers.add(m.id);
       });
       for (let i = 0; i < answerLikes.length; i += 100) refreshAnswerLikes(answerLikes.slice(i, i + 100));
-      actions.hidden = !management && count > 0;
       moreAnswers.hidden = messages.length >= count;
     }
     async function loadAnswers() {
