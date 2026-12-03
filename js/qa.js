@@ -259,6 +259,58 @@
     root.append(notice);
     notice.firstChild.setAttribute('role', 'status');
   }
+  function showManualShareLink(container, url, instructions) {
+    const field = node('input');
+    field.type = 'url'; field.value = url.href; field.readOnly = true;
+    field.setAttribute('aria-label', '分享链接');
+    container.replaceChildren(node('span', '', instructions), field);
+    field.focus(); field.select();
+  }
+  function showMobileShare(url) {
+    if ($('#qa-share-sheet')) return;
+    const sheet = node('dialog', 'qa-share-sheet'); sheet.id = 'qa-share-sheet';
+    sheet.setAttribute('aria-labelledby', 'qa-share-title');
+    const title = node('h2', '', '分享这条回答'); title.id = 'qa-share-title';
+    const options = node('div', 'qa-share-options');
+    const status = node('div', 'qa-share-status'); status.setAttribute('role', 'status');
+    function dismiss() {
+      if (typeof sheet.close === 'function' && sheet.open) sheet.close();
+      sheet.remove();
+    }
+    async function copy(toWechat) {
+      try {
+        await navigator.clipboard.writeText(url.href);
+        status.textContent = toWechat ? '链接已复制。打开微信聊天，粘贴后发送。' : '链接已复制';
+      } catch (_) {
+        showManualShareLink(status, url, toWechat ? '长按复制链接，再到微信聊天里发送。' : '长按复制链接');
+      }
+    }
+    const send = button('分享到微信', async () => {
+      if (wechat) {
+        if (location.href === url.href) { dismiss(); showWechatShareNotice(); return; }
+        try { sessionStorage.setItem(wechatShareKey, url.href); }
+        catch (_) { return copy(true); }
+        location.assign(url.href);
+        return;
+      }
+      if (typeof navigator.share === 'function') {
+        status.textContent = '请在系统分享菜单里选择微信。';
+        try {
+          await navigator.share({ title: '猎头问答 | 猎头张振', url: url.href });
+          dismiss();
+          return;
+        } catch (error) {
+          if (error.name === 'AbortError') return;
+        }
+      }
+      await copy(true);
+    }, 'qa-primary');
+    options.append(send, button('复制链接', () => copy(false)), button('取消', dismiss));
+    sheet.append(title, options, status); root.append(sheet);
+    sheet.addEventListener('close', () => sheet.remove(), { once: true });
+    if (typeof sheet.showModal === 'function') sheet.showModal();
+    else { sheet.setAttribute('open', ''); send.focus(); }
+  }
   function addAnswerActions(row, item, threadId, commentButton) {
     const feedback = node('div', 'qa-action-feedback'); feedback.setAttribute('role', 'status');
     row.after(feedback);
@@ -293,22 +345,9 @@
       const url = new URL('/qa/', location.origin);
       url.searchParams.set('id', threadId);
       url.searchParams.set('answer', item.id);
-      if (wechat) {
-        if (location.href === url.href) { showWechatShareNotice(); return; }
-        try {
-          sessionStorage.setItem(wechatShareKey, url.href);
-          location.assign(url.href);
-          return;
-        } catch (_) {
-          // Copy the exact answer link when the in-app browser restricts storage.
-        }
-      } else if (typeof navigator.share === 'function' && matchMedia('(pointer: coarse)').matches) {
-        try {
-          await navigator.share({ title: '猎头问答 | 猎头张振', url: url.href });
-          return;
-        } catch (error) {
-          if (error.name === 'AbortError') return;
-        }
+      if (wechat || matchMedia('(max-width: 767px), (pointer: coarse)').matches) {
+        showMobileShare(url);
+        return;
       }
       try {
         await navigator.clipboard.writeText(url.href);
@@ -317,11 +356,7 @@
         clearTimeout(copiedTimer);
         copiedTimer = setTimeout(() => { copied.textContent = ''; }, 2500);
       } catch (_) {
-        const field = node('input');
-        field.type = 'url'; field.value = url.href; field.readOnly = true;
-        field.setAttribute('aria-label', '分享链接');
-        feedback.replaceChildren(node('span', '', '复制链接'), field);
-        field.focus(); field.select();
+        showManualShareLink(feedback, url, '复制链接');
       }
     }, 'qa-inline-action');
     commentButton.classList.add('qa-inline-action');

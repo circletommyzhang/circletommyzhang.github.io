@@ -117,3 +117,12 @@
 #qa-home .qa-header p,#qa-question-form>label[for=qa-question-body]{font-size:var(--qa-question-label-size)}
 #qa-question-body::placeholder,#qa-question-form .qa-composer .ql-editor.ql-blank::before{font-size:calc(var(--qa-question-label-size) - 1px)}
 @media(max-width:767px){#qa-home{--qa-question-label-size:15px}}
+
+dialog.qa-share-sheet{position:fixed;inset:auto 12px 0;margin:0 auto max(12px,env(safe-area-inset-bottom));width:calc(100% - 24px);max-width:420px;z-index:1230;padding:18px;border:1px solid #e3e3df;border-radius:16px;background:#fff;color:#292929;box-shadow:0 6px 24px #0002}
+.qa-share-sheet::backdrop{background:#0005}
+.hrqa .qa-share-sheet h2{margin:0 0 12px;font-size:17px}
+.qa-share-options{display:flex;flex-direction:column;gap:8px}
+.hrqa .qa-share-options button{width:100%;min-height:44px}
+.qa-share-status{font-size:14px;line-height:1.55;margin-top:10px;overflow-wrap:anywhere}
+.qa-share-status:empty{display:none}
+.hrqa .qa-share-status input{display:block;margin-top:6px;font-size:14px}
