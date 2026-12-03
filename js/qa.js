@@ -252,13 +252,19 @@
       finally { like.disabled = false; }
     }, 'qa-inline-action');
     like.setAttribute('aria-pressed', 'false');
+    const shareWrap = node('span', 'qa-share-option');
+    const copied = node('span', 'qa-share-copied'); copied.setAttribute('role', 'status');
+    let copiedTimer;
     const share = button('分享', async () => {
       const url = new URL('/qa/', location.origin);
       url.searchParams.set('id', threadId);
       url.hash = 'answer-' + item.id;
       try {
         await navigator.clipboard.writeText(url.href);
-        feedback.textContent = '链接已复制';
+        feedback.replaceChildren();
+        copied.textContent = '链接已复制';
+        clearTimeout(copiedTimer);
+        copiedTimer = setTimeout(() => { copied.textContent = ''; }, 2500);
       } catch (_) {
         const field = node('input');
         field.type = 'url'; field.value = url.href; field.readOnly = true;
@@ -268,7 +274,8 @@
       }
     }, 'qa-inline-action');
     commentButton.classList.add('qa-inline-action');
-    row.append(like, commentButton, share);
+    shareWrap.append(share, copied);
+    row.append(like, commentButton, shareWrap);
     return { id: item.id, hydrate(value) { if (!vote && !like.disabled) showVote(value); } };
   }
   function adminActions(value, type, viewer, host, management) {

@@ -89,3 +89,7 @@
 .qa-action-feedback input{display:block;width:100%;max-width:28em}
 .qa-feed-answer[id]{scroll-margin-top:80px}
 @media(max-width:767px){.qa-public-actions{column-gap:5px}}
+
+.qa-share-option{position:relative;display:inline-flex}
+.qa-share-copied{position:absolute;z-index:2;bottom:calc(100% + 5px);left:50%;transform:translateX(-50%);white-space:nowrap;pointer-events:none}
+.qa-share-copied:not(:empty){padding:4px 8px;border-radius:6px;background:#333;color:#fff;font-size:13px;line-height:1.4}
