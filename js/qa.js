@@ -201,11 +201,10 @@
     const m = meta(item.nickname, item.created_at, item.is_owner);
     m.classList.add('qa-feed-meta'); m.append(node('span', 'qa-feed-role', role)); return m;
   }
-  function expandableText(value, key, actions = null) {
+  function expandableText(value, key, actions = null, label = '查看更多') {
     const wrap = node('div', 'qa-expandable'), text = markdownBody(value, 'qa-feed-text is-collapsed');
     text.id = 'text-' + key;
     let expanded = false;
-    const label = actions ? '显示更多' : '查看更多';
     const toggle = button(label, () => {
       expanded = !expanded; text.classList.toggle('is-collapsed', !expanded);
       toggle.textContent = expanded ? '收起' : label; toggle.setAttribute('aria-expanded', String(expanded));
@@ -217,16 +216,16 @@
     if (window.ResizeObserver) { const observer = new ResizeObserver(measure); observer.observe(text); feedCleanups.push(() => observer.disconnect()); }
     requestAnimationFrame(measure); return wrap;
   }
-  function refreshLikes(controls, type) {
+  function refreshAnswerLikes(controls) {
     if (!controls.length) return;
-    rpc('like_status', { p_ids: controls.map(control => control.id), p_type: type }).then(rows => {
+    rpc('like_status', { p_ids: controls.map(control => control.id), p_type: 'answer' }).then(rows => {
       const byId = new Map(rows.map(row => [row.id, row]));
       controls.forEach(control => control.hydrate(byId.get(control.id)));
     }).catch(() => {
       // A visitor can still retry the status lookup by pressing the like button.
     });
   }
-  function addPublicActions(row, item, threadId, type, commentButton) {
+  function addAnswerActions(row, item, threadId, commentButton) {
     const feedback = node('div', 'qa-action-feedback'); feedback.setAttribute('role', 'status');
     row.after(feedback);
     let vote = null;
@@ -242,11 +241,11 @@
       try {
         await visitorSession();
         if (!vote) {
-          const [initial] = await rpc('like_status', { p_ids: [item.id], p_type: type });
+          const [initial] = await rpc('like_status', { p_ids: [item.id], p_type: 'answer' });
           if (!initial) throw new Error('这条内容暂不可见，请刷新页面。');
           showVote(initial);
         }
-        const saved = await rpc('set_like', { p_id: item.id, p_type: type, p_liked: !vote.liked });
+        const saved = await rpc('set_like', { p_id: item.id, p_type: 'answer', p_liked: !vote.liked });
         if (!saved) throw new Error('这条内容暂不可见，请刷新页面。');
         showVote(saved);
       } catch (error) { feedback.textContent = errorText(error); }
@@ -256,7 +255,7 @@
     const share = button('分享', async () => {
       const url = new URL('/qa/', location.origin);
       url.searchParams.set('id', threadId);
-      if (type === 'answer') url.hash = 'answer-' + item.id;
+      url.hash = 'answer-' + item.id;
       try {
         await navigator.clipboard.writeText(url.href);
         feedback.textContent = '链接已复制';
@@ -309,15 +308,13 @@
     if (value.status !== 'hidden') controls.append(button('隐藏', () => moderate('hidden'), 'qa-feed-action'));
     host.append(controls, feedback);
   }
-  function feedQuestion(item, initial = null, management = null, questionLikes = null) {
+  function feedQuestion(item, initial = null, management = null) {
     const box = node('article', 'qa-feed-post'); box.id = 'question-' + item.id; box.setAttribute('aria-label', item.nickname + '的提问');
     const row = node('div', 'qa-feed-row'), content = node('div', 'qa-feed-content');
     row.append(avatar(false), content); box.append(row);
     content.append(feedMeta(item, item.kind === 'article' ? '文章：' : '提问：'));
-    const questionTools = management ? null : node('div', 'qa-public-actions');
-    const questionView = expandableText(item.kind === 'article' ? item.title : item.body, item.id, questionTools);
+    const questionView = expandableText(item.kind === 'article' ? item.title : item.body, item.id, null, management ? '查看更多' : '显示更多');
     content.append(questionView);
-    if (questionTools) content.append(questionTools);
     if (management && item.kind !== 'article') adminActions(item, 'question', questionView, content, management);
     const answers = node('div', 'qa-feed-answers'), state = node('div'), formHost = node('div', 'qa-feed-form');
     state.setAttribute('role', 'status'); formHost.hidden = true;
@@ -326,12 +323,12 @@
     function ensureForm() {
       if (!formMade) { commentForm(formHost, { id: item.id, formId: 'qa-answer-' + item.id, management: !!management, adminTarget: management && item.kind !== 'article' ? { id: item.id, type: 'question', status: item.status } : null }, answers, management ? management.reload : null); formMade = true; }
       formHost.hidden = false; participate.setAttribute('aria-expanded', 'true');
-      if (management) participate.textContent = '收起输入框';
+      participate.textContent = '收起输入框';
     }
-    const participate = button(management ? '回复' : '评论', () => {
+    const participate = button(management ? '回复' : '参与回答', () => {
       if (!formHost.hidden) {
         formHost.hidden = true; participate.setAttribute('aria-expanded', 'false');
-        if (management) participate.textContent = '回复';
+        participate.textContent = management ? '回复' : '参与回答';
       } else {
         ensureForm();
         if (!management) answers.clearReply();
@@ -341,14 +338,9 @@
     formHost.id = 'discussion-form-' + item.id;
     participate.setAttribute('aria-controls', formHost.id);
     participate.setAttribute('aria-expanded', 'false');
-    if (management) actions.append(participate);
-    else {
-      const control = addPublicActions(questionTools, item, item.id, 'question', participate);
-      if (questionLikes) questionLikes.push(control);
-      else refreshLikes([control], 'question');
-    }
+    actions.append(participate);
     content.append(answers, state, actions, formHost);
-    actions.hidden = !management;
+    actions.hidden = !management && (initial?.message_count ?? item.comment_count ?? 0) > 0;
     let messages = [], count = 0;
     const moreAnswers = button('查看更多回答', async () => {
       moreAnswers.disabled = true;
@@ -371,7 +363,7 @@
         answer.append(avatar(m.is_owner), body); body.append(feedMeta(m, m.parent_id ? '回复：' : '回答：'));
         if (m.parent_id && byId.has(m.parent_id)) body.append(node('div', 'qa-quote', '回复 ' + byId.get(m.parent_id).nickname + '：' + byId.get(m.parent_id).body.slice(0, 120)));
         const answerTools = management ? null : node('div', 'qa-public-actions');
-        const answerView = expandableText(m.body, m.id, answerTools); body.append(answerView);
+        const answerView = expandableText(m.body, m.id, answerTools, management ? '查看更多' : '显示更多'); body.append(answerView);
         const reply = button(management ? '回复' : '评论', () => { ensureForm(); answers.setReply(m); }, 'qa-feed-action');
         if (management) {
           adminActions(m, 'comment', answerView, body, management);
@@ -379,11 +371,12 @@
         } else {
           answer.id = 'answer-' + m.id;
           body.append(answerTools);
-          answerLikes.push(addPublicActions(answerTools, m, item.id, 'answer', reply));
+          answerLikes.push(addAnswerActions(answerTools, m, item.id, reply));
         }
         answers.append(answer);
       });
-      for (let i = 0; i < answerLikes.length; i += 100) refreshLikes(answerLikes.slice(i, i + 100), 'answer');
+      for (let i = 0; i < answerLikes.length; i += 100) refreshAnswerLikes(answerLikes.slice(i, i + 100));
+      actions.hidden = !management && count > 0;
       moreAnswers.hidden = messages.length >= count;
     }
     async function loadAnswers() {
@@ -429,9 +422,7 @@
         if (!data.length && target > 1) { target--; data = await getPage(target); }
         page = target;
         feedCleanups.splice(0).forEach(cleanup => cleanup()); answerJobs.splice(0); list.replaceChildren();
-        const questionLikes = [];
-        data.forEach(item => list.append(feedQuestion(item, null, null, questionLikes)));
-        refreshLikes(questionLikes, 'question');
+        data.forEach(item => list.append(feedQuestion(item)));
         feedback.replaceChildren();
         if (!data.length) list.append(node('p', 'qa-empty', '暂时还没有公开问题，欢迎留下你的问题。'));
         const url = new URL(location.href); page > 1 ? url.searchParams.set('page', page) : url.searchParams.delete('page');
