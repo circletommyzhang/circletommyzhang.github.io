@@ -3,6 +3,7 @@
   const root = document.querySelector('[data-hrqa]');
   if (!root) return;
   const mode = root.dataset.hrqa;
+  const uuidPattern = /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i;
   const cfg = window.HRQA_CONFIG;
   const client = cfg && window.supabase ? window.supabase.createClient(cfg.url, cfg.key, {
     auth: { storageKey: mode === 'admin' ? 'hrqa-admin-session' : 'hrqa-visitor-session', detectSessionInUrl: false }
@@ -38,18 +39,21 @@
   }
   let visitorPromise = null;
   async function visitor() {
-    if (visitorPromise) return visitorPromise;
-    visitorPromise = establishVisitor();
-    try { return await visitorPromise; } finally { visitorPromise = null; }
+    await visitorSession();
+    return rpc('visitor_name');
   }
-  async function establishVisitor() {
+  async function visitorSession() {
+    if (visitorPromise) return visitorPromise;
+    visitorPromise = establishSession();
+    try { await visitorPromise; } finally { visitorPromise = null; }
+  }
+  async function establishSession() {
     const { data, error } = await client.auth.getSession();
     if (error) throw error;
     if (!data.session) {
       const result = await client.auth.signInAnonymously();
       if (result.error) throw result.error;
     }
-    return await rpc('visitor_name');
   }
   function meta(nicknameValue, created, owner) {
     const m = node('div', 'qa-meta');
@@ -113,6 +117,7 @@
       form.scrollIntoView({ behavior: 'smooth', block: 'center' });
     }
     list.setReply = setReply;
+    list.clearReply = () => { parent = null; replyItem = null; replyContext.hidden = true; };
     form.addEventListener('submit', event => {
       event.preventDefault();
       if (!form.reportValidity() || !validateEditors(form)) return;
@@ -196,19 +201,76 @@
     const m = meta(item.nickname, item.created_at, item.is_owner);
     m.classList.add('qa-feed-meta'); m.append(node('span', 'qa-feed-role', role)); return m;
   }
-  function expandableText(value, key) {
+  function expandableText(value, key, actions = null) {
     const wrap = node('div', 'qa-expandable'), text = markdownBody(value, 'qa-feed-text is-collapsed');
     text.id = 'text-' + key;
     let expanded = false;
-    const toggle = button('查看更多', () => {
+    const label = actions ? '显示更多' : '查看更多';
+    const toggle = button(label, () => {
       expanded = !expanded; text.classList.toggle('is-collapsed', !expanded);
-      toggle.textContent = expanded ? '收起' : '查看更多'; toggle.setAttribute('aria-expanded', String(expanded));
+      toggle.textContent = expanded ? '收起' : label; toggle.setAttribute('aria-expanded', String(expanded));
     }, 'qa-expand-toggle');
     toggle.setAttribute('aria-controls', text.id); toggle.setAttribute('aria-expanded', 'false'); toggle.hidden = true;
-    wrap.append(text, toggle);
+    wrap.append(text);
+    (actions || wrap).append(toggle);
     function measure() { if (!expanded) toggle.hidden = text.scrollHeight <= text.clientHeight + 1; }
     if (window.ResizeObserver) { const observer = new ResizeObserver(measure); observer.observe(text); feedCleanups.push(() => observer.disconnect()); }
     requestAnimationFrame(measure); return wrap;
+  }
+  function refreshLikes(controls, type) {
+    if (!controls.length) return;
+    rpc('like_status', { p_ids: controls.map(control => control.id), p_type: type }).then(rows => {
+      const byId = new Map(rows.map(row => [row.id, row]));
+      controls.forEach(control => control.hydrate(byId.get(control.id)));
+    }).catch(() => {
+      // A visitor can still retry the status lookup by pressing the like button.
+    });
+  }
+  function addPublicActions(row, item, threadId, type, commentButton) {
+    const feedback = node('div', 'qa-action-feedback'); feedback.setAttribute('role', 'status');
+    row.after(feedback);
+    let vote = null;
+    function showVote(value) {
+      if (!value) return;
+      vote = value;
+      like.textContent = (vote.liked ? '已赞' : '赞') + (vote.count ? ' ' + vote.count : '');
+      like.setAttribute('aria-pressed', String(vote.liked));
+    }
+    const like = button('赞', async () => {
+      like.disabled = true;
+      feedback.replaceChildren();
+      try {
+        await visitorSession();
+        if (!vote) {
+          const [initial] = await rpc('like_status', { p_ids: [item.id], p_type: type });
+          if (!initial) throw new Error('这条内容暂不可见，请刷新页面。');
+          showVote(initial);
+        }
+        const saved = await rpc('set_like', { p_id: item.id, p_type: type, p_liked: !vote.liked });
+        if (!saved) throw new Error('这条内容暂不可见，请刷新页面。');
+        showVote(saved);
+      } catch (error) { feedback.textContent = errorText(error); }
+      finally { like.disabled = false; }
+    }, 'qa-inline-action');
+    like.setAttribute('aria-pressed', 'false');
+    const share = button('分享', async () => {
+      const url = new URL('/qa/', location.origin);
+      url.searchParams.set('id', threadId);
+      if (type === 'answer') url.hash = 'answer-' + item.id;
+      try {
+        await navigator.clipboard.writeText(url.href);
+        feedback.textContent = '链接已复制';
+      } catch (_) {
+        const field = node('input');
+        field.type = 'url'; field.value = url.href; field.readOnly = true;
+        field.setAttribute('aria-label', '分享链接');
+        feedback.replaceChildren(node('span', '', '复制链接'), field);
+        field.focus(); field.select();
+      }
+    }, 'qa-inline-action');
+    commentButton.classList.add('qa-inline-action');
+    row.append(like, commentButton, share);
+    return { id: item.id, hydrate(value) { if (!vote && !like.disabled) showVote(value); } };
   }
   function adminActions(value, type, viewer, host, management) {
     const controls = node('div', 'qa-feed-actions qa-admin-actions'), feedback = node('div'); feedback.setAttribute('role', 'status');
@@ -247,12 +309,15 @@
     if (value.status !== 'hidden') controls.append(button('隐藏', () => moderate('hidden'), 'qa-feed-action'));
     host.append(controls, feedback);
   }
-  function feedQuestion(item, initial = null, management = null) {
+  function feedQuestion(item, initial = null, management = null, questionLikes = null) {
     const box = node('article', 'qa-feed-post'); box.id = 'question-' + item.id; box.setAttribute('aria-label', item.nickname + '的提问');
     const row = node('div', 'qa-feed-row'), content = node('div', 'qa-feed-content');
     row.append(avatar(false), content); box.append(row);
     content.append(feedMeta(item, item.kind === 'article' ? '文章：' : '提问：'));
-    const questionView = expandableText(item.kind === 'article' ? item.title : item.body, item.id); content.append(questionView);
+    const questionTools = management ? null : node('div', 'qa-public-actions');
+    const questionView = expandableText(item.kind === 'article' ? item.title : item.body, item.id, questionTools);
+    content.append(questionView);
+    if (questionTools) content.append(questionTools);
     if (management && item.kind !== 'article') adminActions(item, 'question', questionView, content, management);
     const answers = node('div', 'qa-feed-answers'), state = node('div'), formHost = node('div', 'qa-feed-form');
     state.setAttribute('role', 'status'); formHost.hidden = true;
@@ -260,14 +325,30 @@
     let formMade = false;
     function ensureForm() {
       if (!formMade) { commentForm(formHost, { id: item.id, formId: 'qa-answer-' + item.id, management: !!management, adminTarget: management && item.kind !== 'article' ? { id: item.id, type: 'question', status: item.status } : null }, answers, management ? management.reload : null); formMade = true; }
-      formHost.hidden = false; participate.setAttribute('aria-expanded', 'true'); participate.textContent = '收起输入框';
+      formHost.hidden = false; participate.setAttribute('aria-expanded', 'true');
+      if (management) participate.textContent = '收起输入框';
     }
-    const participate = button(management ? '回复' : '参与回答', () => {
-      if (!formHost.hidden) { formHost.hidden = true; participate.setAttribute('aria-expanded', 'false'); participate.textContent = management ? '回复' : '参与回答'; }
-      else { ensureForm(); focusEditor($('textarea', formHost)); }
+    const participate = button(management ? '回复' : '评论', () => {
+      if (!formHost.hidden) {
+        formHost.hidden = true; participate.setAttribute('aria-expanded', 'false');
+        if (management) participate.textContent = '回复';
+      } else {
+        ensureForm();
+        if (!management) answers.clearReply();
+        focusEditor($('textarea', formHost));
+      }
     }, 'qa-feed-action');
+    formHost.id = 'discussion-form-' + item.id;
+    participate.setAttribute('aria-controls', formHost.id);
     participate.setAttribute('aria-expanded', 'false');
-    actions.append(participate); content.append(answers, state, actions, formHost);
+    if (management) actions.append(participate);
+    else {
+      const control = addPublicActions(questionTools, item, item.id, 'question', participate);
+      if (questionLikes) questionLikes.push(control);
+      else refreshLikes([control], 'question');
+    }
+    content.append(answers, state, actions, formHost);
+    actions.hidden = !management;
     let messages = [], count = 0;
     const moreAnswers = button('查看更多回答', async () => {
       moreAnswers.disabled = true;
@@ -284,15 +365,25 @@
     content.insertBefore(moreAnswers, actions); moreAnswers.hidden = true;
     function drawAnswers() {
       answers.replaceChildren(); const byId = new Map(messages.map(m => [m.id, m]));
+      const answerLikes = [];
       messages.forEach(m => {
         const answer = node('div', 'qa-feed-row qa-feed-answer'), body = node('div', 'qa-feed-content');
         answer.append(avatar(m.is_owner), body); body.append(feedMeta(m, m.parent_id ? '回复：' : '回答：'));
         if (m.parent_id && byId.has(m.parent_id)) body.append(node('div', 'qa-quote', '回复 ' + byId.get(m.parent_id).nickname + '：' + byId.get(m.parent_id).body.slice(0, 120)));
-        const answerView = expandableText(m.body, m.id); body.append(answerView);
-        if (management) adminActions(m, 'comment', answerView, body, management);
-        body.append(button('回复', () => { ensureForm(); answers.setReply(m); }, 'qa-feed-action'));
+        const answerTools = management ? null : node('div', 'qa-public-actions');
+        const answerView = expandableText(m.body, m.id, answerTools); body.append(answerView);
+        const reply = button(management ? '回复' : '评论', () => { ensureForm(); answers.setReply(m); }, 'qa-feed-action');
+        if (management) {
+          adminActions(m, 'comment', answerView, body, management);
+          body.append(reply);
+        } else {
+          answer.id = 'answer-' + m.id;
+          body.append(answerTools);
+          answerLikes.push(addPublicActions(answerTools, m, item.id, 'answer', reply));
+        }
         answers.append(answer);
       });
+      for (let i = 0; i < answerLikes.length; i += 100) refreshLikes(answerLikes.slice(i, i + 100), 'answer');
       moreAnswers.hidden = messages.length >= count;
     }
     async function loadAnswers() {
@@ -338,7 +429,9 @@
         if (!data.length && target > 1) { target--; data = await getPage(target); }
         page = target;
         feedCleanups.splice(0).forEach(cleanup => cleanup()); answerJobs.splice(0); list.replaceChildren();
-        data.forEach(item => list.append(feedQuestion(item)));
+        const questionLikes = [];
+        data.forEach(item => list.append(feedQuestion(item, null, null, questionLikes)));
+        refreshLikes(questionLikes, 'question');
         feedback.replaceChildren();
         if (!data.length) list.append(node('p', 'qa-empty', '暂时还没有公开问题，欢迎留下你的问题。'));
         const url = new URL(location.href); page > 1 ? url.searchParams.set('page', page) : url.searchParams.delete('page');
@@ -391,8 +484,21 @@
       const data = await rpc('get_thread', { p_id: id });
       if (!data) { message(feedback, '该问题尚未公开或不存在。'); return; }
       document.title = data.title + ' | 猎头张振';
+      const hash = location.hash;
+      const replyId = hash.startsWith('#answer-') ? hash.slice(8) : '';
+      if (uuidPattern.test(replyId)) {
+        while (!data.messages.some(item => item.id === replyId) && data.messages.length < data.message_count) {
+          const more = await rpc('get_thread', { p_id: id, p_offset: data.messages.length });
+          const seen = new Set(data.messages.map(item => item.id));
+          const additional = (more?.messages || []).filter(item => !seen.has(item.id));
+          if (!additional.length) break;
+          data.messages.push(...additional);
+          data.message_count = more.message_count;
+        }
+      }
       content.append(feedQuestion(data, data));
       feedback.replaceChildren();
+      if (replyId) requestAnimationFrame(() => document.getElementById('answer-' + replyId)?.scrollIntoView());
     } catch (error) { message(feedback, errorText(error), true); }
   }
   async function article() {
@@ -468,7 +574,7 @@
     const id = new URLSearchParams(location.search).get('id');
     if (id) {
       $('#qa-home').hidden = true; $('#qa-thread').hidden = false;
-      if (/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(id)) thread(id);
+      if (uuidPattern.test(id)) thread(id);
       else message($('#qa-thread-feedback'), '问题地址无效。', true);
     } else questionList();
   }

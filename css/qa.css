@@ -78,3 +78,14 @@
 .qa-main[data-hrqa=admin]>.qa-header,#qa-admin-board{max-width:920px;margin-left:auto;margin-right:auto}
 .qa-main[data-hrqa=admin]>.qa-header{margin-bottom:24px}.qa-main[data-hrqa=admin] #qa-login{margin:0 auto}
 @media(max-width:767px){.qa-composer>.qa-rich-editor .ql-editor{height:176px;min-height:176px;max-height:176px;padding:16px 16px 6px}.qa-composer>.qa-rich-editor .ql-editor.ql-blank:before{left:16px;right:16px}.qa-edit-panel{padding:12px}.qa-edit-panel .ql-editor{height:280px}}
+
+/* Public question and answer actions. */
+.qa-public-actions{display:flex;flex-wrap:wrap;align-items:center;gap:4px 12px;margin:10px 0 0}
+.hrqa .qa-public-actions button{margin:0;min-height:32px;padding:3px 8px;border:0;border-radius:6px;background:transparent;color:#666;box-shadow:none;font-size:14px;text-decoration:none}
+.hrqa .qa-public-actions button:hover,.hrqa .qa-public-actions button:focus-visible,.hrqa .qa-public-actions button[aria-expanded=true],.hrqa .qa-public-actions button[aria-pressed=true]{color:#242424;background:#eeeee9;filter:none}
+.hrqa .qa-public-actions button:first-of-type{padding-left:6px}
+.qa-action-feedback{margin:5px 0 0;color:#555;font-size:13px}
+.qa-action-feedback:empty{display:none}
+.qa-action-feedback input{display:block;width:100%;max-width:28em}
+.qa-feed-answer[id]{scroll-margin-top:80px}
+@media(max-width:767px){.qa-public-actions{column-gap:5px}}
