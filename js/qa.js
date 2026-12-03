@@ -705,11 +705,6 @@
       const data = await rpc('get_thread', { p_id: id });
       if (!data) { message(feedback, '该问题尚未公开或不存在。'); return; }
       document.title = data.title + ' | 猎头张振';
-      const summary = questionSummary(data.body);
-      if (summary) {
-        document.querySelectorAll('meta[name=description], meta[property="og:description"]')
-          .forEach(tag => { tag.content = summary; });
-      }
       const hash = location.hash;
       const permalinkAnswer = new URLSearchParams(location.search).get('answer');
       const replyId = permalinkAnswer || (hash.startsWith('#answer-') ? hash.slice(8) : '');
