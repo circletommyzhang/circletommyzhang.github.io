@@ -107,3 +107,8 @@
 .hrqa .qa-inline-comment textarea{display:block;min-height:38px;max-height:150px;field-sizing:content;padding:7px 10px;border:1px solid #d8d8d3;border-radius:7px;font-size:14px;line-height:22px}
 .hrqa .qa-inline-comment textarea:focus{border-color:#94948d;outline-offset:1px}
 .hrqa .qa-inline-comment button.qa-primary{min-height:38px;padding:6px 10px;border-radius:7px;font-size:14px}
+
+.qa-feed-text.is-collapsed{max-height:var(--qa-preview-height,10.5em)}
+[data-hrqa=questions] .qa-feed-text{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
+.qa-wechat-share{position:fixed;top:calc(10px + env(safe-area-inset-top,0px));right:12px;z-index:1200;display:flex;align-items:center;gap:8px;max-width:calc(100% - 24px);padding:8px 9px 8px 12px;border-radius:9px;background:#292929;color:#fff;box-shadow:0 3px 12px #0002;font-size:14px}
+.hrqa .qa-wechat-share button{flex:none;min-height:32px;padding:4px 7px;border:0;background:#fff;color:#333;font-size:13px}

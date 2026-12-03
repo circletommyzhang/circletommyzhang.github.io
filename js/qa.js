@@ -3,6 +3,8 @@
   const root = document.querySelector('[data-hrqa]');
   if (!root) return;
   const mode = root.dataset.hrqa;
+  const wechat = /MicroMessenger/i.test(navigator.userAgent);
+  const wechatShareKey = 'hrqa-wechat-share';
   const uuidPattern = /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i;
   const cfg = window.HRQA_CONFIG;
   const client = cfg && window.supabase ? window.supabase.createClient(cfg.url, cfg.key, {
@@ -215,7 +217,28 @@
     toggle.setAttribute('aria-controls', text.id); toggle.setAttribute('aria-expanded', 'false'); toggle.hidden = true;
     wrap.append(text);
     (actions || wrap).append(toggle);
-    function measure() { if (!expanded) toggle.hidden = text.scrollHeight <= text.clientHeight + 1; }
+    function measure() {
+      if (expanded || !text.clientWidth) return;
+      const limit = parseFloat(getComputedStyle(text).lineHeight) * 6;
+      toggle.hidden = text.scrollHeight <= limit + 1;
+      if (toggle.hidden) {
+        text.style.removeProperty('--qa-preview-height');
+        return;
+      }
+      const top = text.getBoundingClientRect().top;
+      const walker = document.createTreeWalker(text, NodeFilter.SHOW_TEXT);
+      const range = document.createRange();
+      let cutoff = limit;
+      for (let part = walker.nextNode(); part; part = walker.nextNode()) {
+        range.selectNodeContents(part);
+        for (const line of range.getClientRects()) {
+          if (line.height && line.bottom - top > limit) {
+            cutoff = Math.min(cutoff, Math.floor(line.top - top));
+          }
+        }
+      }
+      if (cutoff > 0) text.style.setProperty('--qa-preview-height', cutoff + 'px');
+    }
     if (window.ResizeObserver) { const observer = new ResizeObserver(measure); observer.observe(text); feedCleanups.push(() => observer.disconnect()); }
     requestAnimationFrame(measure); return wrap;
   }
@@ -227,6 +250,14 @@
     }).catch(() => {
       // A visitor can still retry the status lookup by pressing the like button.
     });
+  }
+  function showWechatShareNotice() {
+    if ($('.qa-wechat-share')) return;
+    const notice = node('div', 'qa-wechat-share');
+    notice.append(node('span', '', '点右上角「···」，选择「发送给朋友」。'));
+    notice.append(button('知道了', () => notice.remove()));
+    root.append(notice);
+    notice.firstChild.setAttribute('role', 'status');
   }
   function addAnswerActions(row, item, threadId, commentButton) {
     const feedback = node('div', 'qa-action-feedback'); feedback.setAttribute('role', 'status');
@@ -261,7 +292,24 @@
     const share = button('分享', async () => {
       const url = new URL('/qa/', location.origin);
       url.searchParams.set('id', threadId);
-      url.hash = 'answer-' + item.id;
+      url.searchParams.set('answer', item.id);
+      if (wechat) {
+        if (location.href === url.href) { showWechatShareNotice(); return; }
+        try {
+          sessionStorage.setItem(wechatShareKey, url.href);
+          location.assign(url.href);
+          return;
+        } catch (_) {
+          // Copy the exact answer link when the in-app browser restricts storage.
+        }
+      } else if (typeof navigator.share === 'function' && matchMedia('(pointer: coarse)').matches) {
+        try {
+          await navigator.share({ title: '猎头问答 | 猎头张振', url: url.href });
+          return;
+        } catch (error) {
+          if (error.name === 'AbortError') return;
+        }
+      }
       try {
         await navigator.clipboard.writeText(url.href);
         feedback.replaceChildren();
@@ -519,7 +567,8 @@
       if (!data) { message(feedback, '该问题尚未公开或不存在。'); return; }
       document.title = data.title + ' | 猎头张振';
       const hash = location.hash;
-      const replyId = hash.startsWith('#answer-') ? hash.slice(8) : '';
+      const permalinkAnswer = new URLSearchParams(location.search).get('answer');
+      const replyId = permalinkAnswer || (hash.startsWith('#answer-') ? hash.slice(8) : '');
       if (uuidPattern.test(replyId)) {
         while (!data.messages.some(item => item.id === replyId) && data.messages.length < data.message_count) {
           const more = await rpc('get_thread', { p_id: id, p_offset: data.messages.length });
@@ -533,6 +582,16 @@
       content.append(feedQuestion(data, data));
       feedback.replaceChildren();
       if (replyId) requestAnimationFrame(() => document.getElementById('answer-' + replyId)?.scrollIntoView());
+      if (wechat) {
+        try {
+          if (sessionStorage.getItem(wechatShareKey) === location.href) {
+            sessionStorage.removeItem(wechatShareKey);
+            showWechatShareNotice();
+          }
+        } catch (_) {
+          // A recipient can still use the normal WeChat menu.
+        }
+      }
     } catch (error) { message(feedback, errorText(error), true); }
   }
   async function article() {
@@ -600,6 +659,17 @@
     $('#qa-logout').addEventListener('click', async () => { generation++; await client.auth.signOut(); list.replaceChildren(); showLogin(); });
     $('#qa-refresh').addEventListener('click', () => load()); status.addEventListener('change', () => load()); more.addEventListener('click', () => load(false));
     try { await verify(); } catch (error) { showLogin(); message(loginFeedback, errorText(error), true); }
+  }
+  if (mode === 'questions') {
+    root.addEventListener('copy', event => {
+      if (event.target.closest?.('input, textarea, [contenteditable]')) return;
+      const selection = window.getSelection();
+      if (!selection || selection.isCollapsed || !selection.rangeCount) return;
+      const range = selection.getRangeAt(0);
+      if (Array.from(root.querySelectorAll('.qa-feed-text')).some(text => range.intersectsNode(text))) {
+        event.preventDefault();
+      }
+    });
   }
   if (!client) { root.append(node('p', 'qa-feedback', '问答功能暂时未加载，请刷新后重试。')); return; }
   if (mode === 'admin') admin();
