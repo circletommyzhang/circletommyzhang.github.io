@@ -126,3 +126,12 @@ dialog.qa-share-sheet{position:fixed;inset:auto 12px 0;margin:0 auto max(12px,en
 .qa-share-status{font-size:14px;line-height:1.55;margin-top:10px;overflow-wrap:anywhere}
 .qa-share-status:empty{display:none}
 .hrqa .qa-share-status input{display:block;margin-top:6px;font-size:14px}
+
+.qa-heading-row{display:flex;align-items:center;flex-wrap:wrap;gap:10px 22px;margin:0 0 12px}
+.hrqa .qa-heading-row h1{margin:0}
+.qa-question-search{display:flex;align-items:center;max-width:100%;width:280px;border:1px solid #deded8;border-radius:9px;background:#fff;overflow:hidden}
+.qa-question-search:focus-within{border-color:#9d9d95}
+.hrqa .qa-question-search input{min-width:0;flex:1;border:0;border-radius:0;padding:7px 9px;font-size:14px;outline:none}
+.hrqa .qa-question-search button{min-height:38px;padding:5px 10px;border:0;border-radius:0;background:#fff;color:#555;font-size:14px}
+.qa-search-result{display:flex;gap:10px;align-items:center;flex-wrap:wrap;color:#555;font-size:14px}
+#qa-list-feedback{scroll-margin-top:78px}

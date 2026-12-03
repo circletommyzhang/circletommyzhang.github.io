@@ -266,7 +266,7 @@
     container.replaceChildren(node('span', '', instructions), field);
     field.focus(); field.select();
   }
-  function showMobileShare(url) {
+  function showMobileShare(url, summary) {
     if ($('#qa-share-sheet')) return;
     const sheet = node('dialog', 'qa-share-sheet'); sheet.id = 'qa-share-sheet';
     sheet.setAttribute('aria-labelledby', 'qa-share-title');
@@ -296,7 +296,7 @@
       if (typeof navigator.share === 'function') {
         status.textContent = '请在系统分享菜单里选择微信。';
         try {
-          await navigator.share({ title: '猎头问答 | 猎头张振', url: url.href });
+          await navigator.share({ title: '猎头问答 | 猎头张振', text: summary, url: url.href });
           dismiss();
           return;
         } catch (error) {
@@ -311,7 +311,13 @@
     if (typeof sheet.showModal === 'function') sheet.showModal();
     else { sheet.setAttribute('open', ''); send.focus(); }
   }
-  function addAnswerActions(row, item, threadId, commentButton) {
+  function questionSummary(value) {
+    const line = String(value || '').split('\n').find(part => part.trim()) || '';
+    const plain = line.trim().replace(/^#{1,3}\s+/, '').replace(/\*\*([^*]+)\*\*/g, '$1');
+    const end = /[。！？!?]|\.(?=\s|$)/.exec(plain);
+    return end ? plain.slice(0, end.index + end[0].length) : plain;
+  }
+  function addAnswerActions(row, item, question, commentButton) {
     const feedback = node('div', 'qa-action-feedback'); feedback.setAttribute('role', 'status');
     row.after(feedback);
     let vote = null;
@@ -342,11 +348,12 @@
     const copied = node('span', 'qa-share-copied'); copied.setAttribute('role', 'status');
     let copiedTimer;
     const share = button('分享', async () => {
-      const url = new URL('/qa/', location.origin);
-      url.searchParams.set('id', threadId);
+      const hasPreview = root.dataset.sharePreviewId === question.id;
+      const url = new URL(hasPreview ? '/qa/q/' + question.id + '/' : '/qa/', location.origin);
+      if (!hasPreview) url.searchParams.set('id', question.id);
       url.searchParams.set('answer', item.id);
       if (wechat || matchMedia('(max-width: 767px), (pointer: coarse)').matches) {
-        showMobileShare(url);
+        showMobileShare(url, questionSummary(question.body));
         return;
       }
       try {
@@ -485,7 +492,7 @@
           });
           reply.setAttribute('aria-controls', inlineHost.id);
           reply.setAttribute('aria-expanded', 'false');
-          answerLikes.push(addAnswerActions(answerTools, m, item.id, reply));
+          answerLikes.push(addAnswerActions(answerTools, m, item, reply));
           body.append(inlineHost);
         }
         if (replyGroup) {
@@ -533,39 +540,64 @@
   async function questionList() {
     const list = $('#qa-list'), feedback = $('#qa-list-feedback'), pager = $('#qa-pagination');
     const previous = $('#qa-prev'), next = $('#qa-next'), pageLabel = $('#qa-page-label');
-    let page = Math.max(1, Math.min(5000, Number.parseInt(new URLSearchParams(location.search).get('page'), 10) || 1));
+    const searchForm = $('#qa-search-form'), searchField = $('#qa-search-input');
+    const params = new URLSearchParams(location.search);
+    let term = (params.get('q') || '').trim().slice(0, 80);
+    let page = Math.max(1, Math.min(5000, Number.parseInt(params.get('page'), 10) || 1));
     let loading = false; const pages = new Map();
-    function getPage(n) {
-      if (!pages.has(n)) pages.set(n, rpc('list_questions', { p_offset: (n - 1) * 20 }).catch(error => { pages.delete(n); throw error; }));
-      return pages.get(n);
+    searchField.value = term;
+
+    function getPage(n, query) {
+      const key = JSON.stringify([query, n]);
+      const args = { p_offset: (n - 1) * 20 };
+      if (query) args.p_query = query;
+      if (!pages.has(key)) pages.set(key, rpc(query ? 'search_questions' : 'list_questions', args)
+        .catch(error => { pages.delete(key); throw error; }));
+      return pages.get(key);
     }
-    async function load(target = page, scroll = false) {
-      if (loading) return; loading = true;
+    async function load(target = page, scroll = false, query = term) {
+      if (loading) return;
+      loading = true;
       const oldPrevious = previous.disabled, oldNext = next.disabled;
       previous.disabled = true; next.disabled = true;
       try {
-        let data = await getPage(target);
-        if (!data.length && target > 1) { target--; data = await getPage(target); }
-        page = target;
+        let data = await getPage(target, query);
+        if (!data.length && target > 1) { target = 1; data = await getPage(target, query); }
+        page = target; term = query; searchField.value = term;
         feedCleanups.splice(0).forEach(cleanup => cleanup()); answerJobs.splice(0); list.replaceChildren();
         data.forEach(item => list.append(feedQuestion(item)));
         feedback.replaceChildren();
-        if (!data.length) list.append(node('p', 'qa-empty', '暂时还没有公开问题，欢迎留下你的问题。'));
-        const url = new URL(location.href); page > 1 ? url.searchParams.set('page', page) : url.searchParams.delete('page');
-        history.replaceState(null, '', url); previous.disabled = page === 1; pageLabel.textContent = '第 ' + page + ' 页';
+        if (term) {
+          const result = node('div', 'qa-search-result');
+          result.append(node('span', '', '搜索「' + term + '」'));
+          result.append(button('清除搜索', () => load(1, false, ''), 'qa-feed-action'));
+          feedback.append(result);
+        }
+        if (!data.length) list.append(node('p', 'qa-empty', term ? '没有找到包含这个关键词的公开问题。' : '暂时还没有公开问题，欢迎留下你的问题。'));
+        const url = new URL(location.href);
+        page > 1 ? url.searchParams.set('page', page) : url.searchParams.delete('page');
+        term ? url.searchParams.set('q', term) : url.searchParams.delete('q');
+        history.replaceState(null, '', url);
+        previous.disabled = page === 1; pageLabel.textContent = '第 ' + page + ' 页';
         let hasNext = false;
         if (data.length === 20) {
-          try { hasNext = (await getPage(page + 1)).length > 0; }
+          try { hasNext = (await getPage(page + 1, term)).length > 0; }
           catch (_) { hasNext = true; }
         }
         next.disabled = !hasNext; pager.hidden = page === 1 && !hasNext;
-        if (scroll) list.scrollIntoView({ block: 'start' });
+        if (scroll) feedback.scrollIntoView({ block: 'start' });
       } catch (error) {
         previous.disabled = oldPrevious; next.disabled = oldNext;
-        message(feedback, errorText(error), true); feedback.append(button('重新加载', () => load(target, scroll), 'qa-feed-action'));
+        message(feedback, errorText(error), true);
+        feedback.append(button('重新加载', () => load(target, scroll, query), 'qa-feed-action'));
       } finally { loading = false; }
     }
-    previous.addEventListener('click', () => load(page - 1, true)); next.addEventListener('click', () => load(page + 1, true));
+    searchForm.addEventListener('submit', event => {
+      event.preventDefault();
+      load(1, true, searchField.value.trim().slice(0, 80));
+    });
+    previous.addEventListener('click', () => load(page - 1, true));
+    next.addEventListener('click', () => load(page + 1, true));
     const form = $('#qa-question-form'), feedbackForm = $('#qa-question-feedback');
     const questionBody = $('[name=body]', form), questionButton = $('[type=submit]', form);
     markdownTools(questionBody);
@@ -601,6 +633,11 @@
       const data = await rpc('get_thread', { p_id: id });
       if (!data) { message(feedback, '该问题尚未公开或不存在。'); return; }
       document.title = data.title + ' | 猎头张振';
+      const summary = questionSummary(data.body);
+      if (summary) {
+        document.querySelectorAll('meta[name=description], meta[property="og:description"]')
+          .forEach(tag => { tag.content = summary; });
+      }
       const hash = location.hash;
       const permalinkAnswer = new URLSearchParams(location.search).get('answer');
       const replyId = permalinkAnswer || (hash.startsWith('#answer-') ? hash.slice(8) : '');
@@ -710,7 +747,7 @@
   if (mode === 'admin') admin();
   else if (mode === 'article') article();
   else {
-    const id = new URLSearchParams(location.search).get('id');
+    const id = root.dataset.threadId || new URLSearchParams(location.search).get('id');
     if (id) {
       $('#qa-home').hidden = true; $('#qa-thread').hidden = false;
       if (uuidPattern.test(id)) thread(id);
