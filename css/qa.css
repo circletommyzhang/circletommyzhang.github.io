@@ -112,3 +112,8 @@
 [data-hrqa=questions] .qa-feed-text{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
 .qa-wechat-share{position:fixed;top:calc(10px + env(safe-area-inset-top,0px));right:12px;z-index:1200;display:flex;align-items:center;gap:8px;max-width:calc(100% - 24px);padding:8px 9px 8px 12px;border-radius:9px;background:#292929;color:#fff;box-shadow:0 3px 12px #0002;font-size:14px}
 .hrqa .qa-wechat-share button{flex:none;min-height:32px;padding:4px 7px;border:0;background:#fff;color:#333;font-size:13px}
+
+#qa-home{--qa-question-label-size:16px}
+#qa-home .qa-header p,#qa-question-form>label[for=qa-question-body]{font-size:var(--qa-question-label-size)}
+#qa-question-body::placeholder,#qa-question-form .qa-composer .ql-editor.ql-blank::before{font-size:calc(var(--qa-question-label-size) - 1px)}
+@media(max-width:767px){#qa-home{--qa-question-label-size:15px}}
