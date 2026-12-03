@@ -269,10 +269,10 @@
     root.append(notice);
     notice.firstChild.setAttribute('role', 'status');
   }
-  function showManualShareLink(container, url, instructions) {
+  function showManualShareValue(container, value, instructions, label) {
     const field = node('input');
-    field.type = 'url'; field.value = url.href; field.readOnly = true;
-    field.setAttribute('aria-label', '分享链接');
+    field.value = value; field.readOnly = true;
+    field.setAttribute('aria-label', label);
     container.replaceChildren(node('span', '', instructions), field);
     field.focus(); field.select();
   }
@@ -287,35 +287,41 @@
       if (typeof sheet.close === 'function' && sheet.open) sheet.close();
       sheet.remove();
     }
-    async function copy(toWechat) {
+    async function copyLink() {
       try {
         await navigator.clipboard.writeText(url.href);
-        status.textContent = toWechat ? '链接已复制。打开微信聊天，粘贴后发送。' : '链接已复制';
+        status.textContent = '链接已复制';
       } catch (_) {
-        showManualShareLink(status, url, toWechat ? '长按复制链接，再到微信聊天里发送。' : '长按复制链接');
+        showManualShareValue(status, url.href, '长按复制链接', '分享链接');
       }
     }
-    const send = button('分享到微信', async () => {
-      if (wechat) {
-        if (location.href === url.href) { dismiss(); showWechatShareNotice(); return; }
-        try { sessionStorage.setItem(wechatShareKey, url.href); }
-        catch (_) { return copy(true); }
-        location.assign(url.href);
-        return;
-      }
+    const send = button('只分享文字', async () => {
+      const text = summary || '猎头问答';
       if (typeof navigator.share === 'function') {
         status.textContent = '请在系统分享菜单里选择微信。';
         try {
-          await navigator.share({ title: '猎头问答 | 猎头张振', text: summary, url: url.href });
+          await navigator.share({ text });
           dismiss();
           return;
         } catch (error) {
-          if (error.name === 'AbortError') return;
+          if (error.name === 'AbortError') { status.replaceChildren(); return; }
         }
       }
-      await copy(true);
+      try {
+        await navigator.clipboard.writeText(text);
+        status.textContent = '文字已复制。打开微信聊天，粘贴后发送。';
+      } catch (_) {
+        showManualShareValue(status, text, '长按复制文字，再到微信聊天里发送。', '问题首句');
+      }
     }, 'qa-primary');
-    options.append(send, button('复制链接', () => copy(false)), button('取消', dismiss));
+    options.append(send, button('复制链接', copyLink));
+    if (wechat) options.append(button('分享问答卡片', () => {
+      if (location.href === url.href) { dismiss(); showWechatShareNotice(); return; }
+      try { sessionStorage.setItem(wechatShareKey, url.href); }
+      catch (_) { return copyLink(); }
+      location.assign(url.href);
+    }));
+    options.append(button('取消', dismiss));
     sheet.append(title, options, status); root.append(sheet);
     sheet.addEventListener('close', () => sheet.remove(), { once: true });
     if (typeof sheet.showModal === 'function') sheet.showModal();
@@ -373,7 +379,7 @@
         clearTimeout(copiedTimer);
         copiedTimer = setTimeout(() => { copied.textContent = ''; }, 2500);
       } catch (_) {
-        showManualShareLink(feedback, url, '复制链接');
+        showManualShareValue(feedback, url.href, '复制链接', '分享链接');
       }
     }, 'qa-inline-action');
     commentButton.classList.add('qa-inline-action');
