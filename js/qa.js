@@ -287,41 +287,46 @@
       if (typeof sheet.close === 'function' && sheet.open) sheet.close();
       sheet.remove();
     }
-    async function copyLink() {
+    async function copyLink(forWechat = false) {
       try {
         await navigator.clipboard.writeText(url.href);
-        status.textContent = '链接已复制';
+        status.textContent = forWechat ? '链接已复制。打开微信聊天，粘贴后发送。' : '链接已复制';
       } catch (_) {
-        showManualShareValue(status, url.href, '长按复制链接', '分享链接');
+        showManualShareValue(status, url.href, forWechat ? '长按复制链接，再到微信聊天里发送。' : '长按复制链接', '分享链接');
       }
     }
-    const send = button('只分享文字', async () => {
-      const text = summary || '猎头问答';
+    async function shareWithSystem(payload, fallback) {
       if (typeof navigator.share === 'function') {
         status.textContent = '请在系统分享菜单里选择微信。';
         try {
-          await navigator.share({ text });
+          await navigator.share(payload);
           dismiss();
           return;
         } catch (error) {
           if (error.name === 'AbortError') { status.replaceChildren(); return; }
         }
       }
-      try {
-        await navigator.clipboard.writeText(text);
-        status.textContent = '文字已复制。打开微信聊天，粘贴后发送。';
-      } catch (_) {
-        showManualShareValue(status, text, '长按复制文字，再到微信聊天里发送。', '问题首句');
-      }
-    }, 'qa-primary');
-    options.append(send, button('复制链接', copyLink));
-    if (wechat) options.append(button('分享问答卡片', () => {
+      await fallback();
+    }
+    const send = button('分享到微信', () => {
+      if (!wechat) return shareWithSystem({ url: url.href }, () => copyLink(true));
       if (location.href === url.href) { dismiss(); showWechatShareNotice(); return; }
       try { sessionStorage.setItem(wechatShareKey, url.href); }
-      catch (_) { return copyLink(); }
+      catch (_) { return copyLink(true); }
       location.assign(url.href);
-    }));
-    options.append(button('取消', dismiss));
+    }, 'qa-primary');
+    const shareText = button('只分享文字', () => {
+      const text = summary || '猎头问答';
+      return shareWithSystem({ text }, async () => {
+        try {
+          await navigator.clipboard.writeText(text);
+          status.textContent = '文字已复制。打开微信聊天，粘贴后发送。';
+        } catch (_) {
+          showManualShareValue(status, text, '长按复制文字，再到微信聊天里发送。', '问题首句');
+        }
+      });
+    });
+    options.append(send, button('复制链接', () => copyLink()), shareText, button('取消', dismiss));
     sheet.append(title, options, status); root.append(sheet);
     sheet.addEventListener('close', () => sheet.remove(), { once: true });
     if (typeof sheet.showModal === 'function') sheet.showModal();
