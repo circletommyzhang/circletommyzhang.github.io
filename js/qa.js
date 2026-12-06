@@ -276,7 +276,7 @@
     container.replaceChildren(node('span', '', instructions), field);
     field.focus(); field.select();
   }
-  function showMobileShare(url, summary) {
+  function showMobileShare(url) {
     if ($('#qa-share-sheet')) return;
     const sheet = node('dialog', 'qa-share-sheet'); sheet.id = 'qa-share-sheet';
     sheet.setAttribute('aria-labelledby', 'qa-share-title');
@@ -295,38 +295,27 @@
         showManualShareValue(status, url.href, forWechat ? '长按复制链接，再到微信聊天里发送。' : '长按复制链接', '分享链接');
       }
     }
-    async function shareWithSystem(payload, fallback) {
+    async function shareLinkWithSystem() {
       if (typeof navigator.share === 'function') {
         status.textContent = '请在系统分享菜单里选择微信。';
         try {
-          await navigator.share(payload);
+          await navigator.share({ url: url.href });
           dismiss();
           return;
         } catch (error) {
           if (error.name === 'AbortError') { status.replaceChildren(); return; }
         }
       }
-      await fallback();
+      await copyLink(true);
     }
     const send = button('分享到微信', () => {
-      if (!wechat) return shareWithSystem({ url: url.href }, () => copyLink(true));
+      if (!wechat) return shareLinkWithSystem();
       if (location.href === url.href) { dismiss(); showWechatShareNotice(); return; }
       try { sessionStorage.setItem(wechatShareKey, url.href); }
       catch (_) { return copyLink(true); }
       location.assign(url.href);
     }, 'qa-primary');
-    const shareText = button('只分享文字', () => {
-      const text = summary || '猎头问答';
-      return shareWithSystem({ text }, async () => {
-        try {
-          await navigator.clipboard.writeText(text);
-          status.textContent = '文字已复制。打开微信聊天，粘贴后发送。';
-        } catch (_) {
-          showManualShareValue(status, text, '长按复制文字，再到微信聊天里发送。', '问题首句');
-        }
-      });
-    });
-    options.append(send, button('复制链接', () => copyLink()), shareText, button('取消', dismiss));
+    options.append(send, button('复制链接', () => copyLink()), button('取消', dismiss));
     sheet.append(title, options, status); root.append(sheet);
     sheet.addEventListener('close', () => sheet.remove(), { once: true });
     if (typeof sheet.showModal === 'function') sheet.showModal();
@@ -374,7 +363,7 @@
       if (!hasPreview) url.searchParams.set('id', question.id);
       url.searchParams.set('answer', item.id);
       if (wechat || matchMedia('(max-width: 767px), (pointer: coarse)').matches) {
-        showMobileShare(url, questionSummary(question.body));
+        showMobileShare(url);
         return;
       }
       try {
