@@ -2,6 +2,7 @@
   'use strict';
   const root = document.querySelector('[data-hrqa]');
   if (!root) return;
+  const sharePreviewIds = new Set((root.dataset.sharePreviewIds || '').split(' '));
   const mode = root.dataset.hrqa;
   const wechat = /MicroMessenger/i.test(navigator.userAgent);
   const wechatShareKey = 'hrqa-wechat-share';
@@ -276,7 +277,7 @@
     container.replaceChildren(node('span', '', instructions), field);
     field.focus(); field.select();
   }
-  function showMobileShare(url) {
+  function showMobileShare(url, shareTitle) {
     if ($('#qa-share-sheet')) return;
     const sheet = node('dialog', 'qa-share-sheet'); sheet.id = 'qa-share-sheet';
     sheet.setAttribute('aria-labelledby', 'qa-share-title');
@@ -299,7 +300,7 @@
       if (typeof navigator.share === 'function') {
         status.textContent = '请在系统分享菜单里选择微信。';
         try {
-          await navigator.share({ url: url.href });
+          await navigator.share({ url: url.href, title: shareTitle });
           dismiss();
           return;
         } catch (error) {
@@ -326,6 +327,11 @@
     const plain = line.trim().replace(/^#{1,3}\s+/, '').replace(/\*\*([^*]+)\*\*/g, '$1');
     const end = /[。！？!?]|\.(?=\s|$)/.exec(plain);
     return end ? plain.slice(0, end.index + end[0].length) : plain;
+  }
+  function questionCardTitle(question) {
+    const opening = questionSummary(question.body) || question.title || '查看问题';
+    const chars = Array.from(opening);
+    return chars.length > 60 ? chars.slice(0, 60).join('').trimEnd() + '…' : opening;
   }
   function addAnswerActions(row, item, question, commentButton) {
     const feedback = node('div', 'qa-action-feedback'); feedback.setAttribute('role', 'status');
@@ -358,12 +364,12 @@
     const copied = node('span', 'qa-share-copied'); copied.setAttribute('role', 'status');
     let copiedTimer;
     const share = button('分享', async () => {
-      const hasPreview = root.dataset.sharePreviewId === question.id;
+      const hasPreview = sharePreviewIds.has(question.id);
       const url = new URL(hasPreview ? '/qa/q/' + question.id + '/' : '/qa/', location.origin);
       if (!hasPreview) url.searchParams.set('id', question.id);
       url.searchParams.set('answer', item.id);
       if (wechat || matchMedia('(max-width: 767px), (pointer: coarse)').matches) {
-        showMobileShare(url);
+        showMobileShare(url, questionCardTitle(question));
         return;
       }
       try {
@@ -698,7 +704,10 @@
     try {
       const data = await rpc('get_thread', { p_id: id });
       if (!data) { message(feedback, '该问题尚未公开或不存在。'); return; }
-      document.title = data.title + ' | 猎头张振';
+      const title = questionCardTitle(data);
+      document.title = title;
+      const previewTitle = document.querySelector('meta[property="og:title"]');
+      if (previewTitle) previewTitle.content = title;
       const hash = location.hash;
       const permalinkAnswer = new URLSearchParams(location.search).get('answer');
       const replyId = permalinkAnswer || (hash.startsWith('#answer-') ? hash.slice(8) : '');
