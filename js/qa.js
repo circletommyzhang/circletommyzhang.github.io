@@ -2,7 +2,15 @@
   'use strict';
   const root = document.querySelector('[data-hrqa]');
   if (!root) return;
-  const sharePreviewIds = new Set((root.dataset.sharePreviewIds || '').split(' '));
+  const sharePreviewIds = new Set([
+    'bf41ff43-e795-448c-960d-86f68844d178',
+    '005f4bd4-59e0-47a5-9b07-64117081b089',
+    '3355b7cb-1f93-4968-88e4-0a58a2e3ec4a',
+    '8562c562-d309-4869-b65c-b8aed5c2a3d2',
+    '349ce088-59d4-4191-b1f7-b8d041d3b952',
+    'cc6af318-6a28-4fa6-828a-a2c0464c602a',
+    '275f2454-413f-41b5-9dc8-05651927ee33',
+  ]);
   const mode = root.dataset.hrqa;
   const wechat = /MicroMessenger/i.test(navigator.userAgent);
   const wechatShareKey = 'hrqa-wechat-share';
@@ -328,6 +336,12 @@
     const end = /[。！？!?]|\.(?=\s|$)/.exec(plain);
     return end ? plain.slice(0, end.index + end[0].length) : plain;
   }
+  function questionLink(id) {
+    if (sharePreviewIds.has(id)) return new URL('/qa/q/' + id + '/', location.origin);
+    const url = new URL('/qa/', location.origin);
+    url.searchParams.set('id', id);
+    return url;
+  }
   function questionCardTitle(question) {
     const opening = questionSummary(question.body) || question.title || '查看问题';
     const chars = Array.from(opening);
@@ -364,9 +378,7 @@
     const copied = node('span', 'qa-share-copied'); copied.setAttribute('role', 'status');
     let copiedTimer;
     const share = button('分享', async () => {
-      const hasPreview = sharePreviewIds.has(question.id);
-      const url = new URL(hasPreview ? '/qa/q/' + question.id + '/' : '/qa/', location.origin);
-      if (!hasPreview) url.searchParams.set('id', question.id);
+      const url = questionLink(question.id);
       url.searchParams.set('answer', item.id);
       if (wechat || matchMedia('(max-width: 767px), (pointer: coarse)').matches) {
         showMobileShare(url, questionCardTitle(question));
@@ -573,7 +585,7 @@
           if (version !== revision) return;
           matches.slice(0, 5).forEach(item => {
             const link = node('a', 'qa-search-hit');
-            link.href = '/qa/?id=' + encodeURIComponent(item.id);
+            link.href = questionLink(item.id).href;
             const heading = item.title || questionSummary(item.body) || '查看问题';
             const body = String(item.body || '').replace(/^#{1,3}\s+/gm, '').replace(/\*\*/g, '').replace(/\s+/g, ' ').trim();
             const position = query ? body.toLowerCase().indexOf(query.toLowerCase()) : -1;
@@ -817,7 +829,16 @@
   if (mode === 'admin') admin();
   else if (mode === 'article') article();
   else {
-    const id = root.dataset.threadId || new URLSearchParams(location.search).get('id');
+    const current = new URL(location.href);
+    const id = root.dataset.threadId || current.searchParams.get('id');
+    if (!root.dataset.threadId && sharePreviewIds.has(id)) {
+      const card = questionLink(id);
+      current.searchParams.delete('id');
+      card.search = current.search;
+      card.hash = current.hash;
+      location.replace(card.href);
+      return;
+    }
     if (id) {
       $('#qa-home').hidden = true; $('#qa-thread').hidden = false;
       if (uuidPattern.test(id)) thread(id);
