@@ -345,7 +345,16 @@
   function questionCardTitle(question) {
     const opening = questionSummary(question.body) || question.title || '查看问题';
     const chars = Array.from(opening);
-    return chars.length > 60 ? chars.slice(0, 60).join('').trimEnd() + '…' : opening;
+    const titleLimit = 30;
+    let heading = opening;
+    if (chars.length > titleLimit) {
+      const prefix = chars.slice(0, titleLimit + 1).join('');
+      const pause = /[，,；;：:][^，,；;：:]*$/.exec(prefix);
+      heading = pause && pause.index >= 14
+        ? prefix.slice(0, pause.index).trimEnd()
+        : chars.slice(0, titleLimit).join('').trimEnd() + '…';
+    }
+    return heading.replace(/[，,；;：:]\s*$/, '') + '｜猎头问答';
   }
   function addAnswerActions(row, item, question, commentButton) {
     const feedback = node('div', 'qa-action-feedback'); feedback.setAttribute('role', 'status');
