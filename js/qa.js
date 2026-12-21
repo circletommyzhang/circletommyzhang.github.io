@@ -337,7 +337,7 @@
     return end ? plain.slice(0, end.index + end[0].length) : plain;
   }
   function questionLink(id) {
-    if (sharePreviewIds.has(id)) return new URL('/qa/q/' + id + '/', location.origin);
+    if (sharePreviewIds.has(id)) return new URL('/qa/share/' + id + '/', location.origin);
     const url = new URL('/qa/', location.origin);
     url.searchParams.set('id', id);
     return url;
@@ -345,7 +345,7 @@
   function questionCardTitle(question) {
     const opening = questionSummary(question.body) || question.title || '查看问题';
     const chars = Array.from(opening);
-    const titleLimit = 30;
+    const titleLimit = 24;
     let heading = opening;
     if (chars.length > titleLimit) {
       const prefix = chars.slice(0, titleLimit + 1).join('');
@@ -354,7 +354,7 @@
         ? prefix.slice(0, pause.index).trimEnd()
         : chars.slice(0, titleLimit).join('').trimEnd() + '…';
     }
-    return heading.replace(/[，,；;：:]\s*$/, '') + '｜猎头问答';
+    return heading.replace(/[，,；;：:]\s*$/, '') + '｜猎头问题';
   }
   function addAnswerActions(row, item, question, commentButton) {
     const feedback = node('div', 'qa-action-feedback'); feedback.setAttribute('role', 'status');
@@ -840,13 +840,15 @@
   else {
     const current = new URL(location.href);
     const id = root.dataset.threadId || current.searchParams.get('id');
-    if (!root.dataset.threadId && sharePreviewIds.has(id)) {
+    if (sharePreviewIds.has(id)) {
       const card = questionLink(id);
-      current.searchParams.delete('id');
-      card.search = current.search;
-      card.hash = current.hash;
-      location.replace(card.href);
-      return;
+      if (current.pathname !== card.pathname) {
+        current.searchParams.delete('id');
+        card.search = current.search;
+        card.hash = current.hash;
+        location.replace(card.href);
+        return;
+      }
     }
     if (id) {
       $('#qa-home').hidden = true; $('#qa-thread').hidden = false;
