@@ -337,7 +337,7 @@
     return end ? plain.slice(0, end.index + end[0].length) : plain;
   }
   function questionLink(id) {
-    if (sharePreviewIds.has(id)) return new URL('/qa/share/v2/' + id + '/', location.origin);
+    if (sharePreviewIds.has(id)) return new URL('/qa/share/v3/' + id + '/', location.origin);
     const url = new URL('/qa/', location.origin);
     url.searchParams.set('id', id);
     return url;
@@ -345,14 +345,14 @@
   function questionCardTitle(question) {
     const opening = questionSummary(question.body) || question.title || '查看问题';
     const chars = Array.from(opening);
-    const titleLimit = 24;
+    const titleLimit = 28;
     let heading = opening;
     if (chars.length > titleLimit) {
       const prefix = chars.slice(0, titleLimit + 1).join('');
       const pause = /[，,；;：:][^，,；;：:]*$/.exec(prefix);
-      heading = pause && pause.index >= 14
+      heading = pause && pause.index >= titleLimit - 3
         ? prefix.slice(0, pause.index).trimEnd()
-        : chars.slice(0, titleLimit).join('').trimEnd() + '…';
+        : chars.slice(0, titleLimit).join('').trimEnd();
     }
     return heading.replace(/[，,；;：:]\s*$/, '') + '｜猎头问答';
   }
