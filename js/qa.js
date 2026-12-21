@@ -337,7 +337,7 @@
     return end ? plain.slice(0, end.index + end[0].length) : plain;
   }
   function questionLink(id) {
-    if (sharePreviewIds.has(id)) return new URL('/qa/share/' + id + '/', location.origin);
+    if (sharePreviewIds.has(id)) return new URL('/qa/share/v2/' + id + '/', location.origin);
     const url = new URL('/qa/', location.origin);
     url.searchParams.set('id', id);
     return url;
@@ -354,7 +354,7 @@
         ? prefix.slice(0, pause.index).trimEnd()
         : chars.slice(0, titleLimit).join('').trimEnd() + '…';
     }
-    return heading.replace(/[，,；;：:]\s*$/, '') + '｜猎头问题';
+    return heading.replace(/[，,；;：:]\s*$/, '') + '｜猎头问答';
   }
   function addAnswerActions(row, item, question, commentButton) {
     const feedback = node('div', 'qa-action-feedback'); feedback.setAttribute('role', 'status');
