@@ -42,6 +42,16 @@
 .ai-services-document .ai-resource-label + p, .ai-services-document .ai-resource-label + ul { margin-top: 0; }
 .ai-services-document .ai-system-features li { margin: 3px 0; }
 </style>
+<style>
+.ai-services-document .ai-system-figure { margin: 10px 0 20px; }
+.ai-services-document .ai-system-preview { display: block; position: relative; overflow: hidden; }
+.ai-services-document .ai-system-preview:focus-visible { outline-offset: 2px; }
+.ai-services-document .ai-system-preview img { position: absolute; left: -11.5953%; width: 128.065%; max-width: none; }
+.ai-services-document .ai-system-preview--talent { aspect-ratio: 1354 / 607; }
+.ai-services-document .ai-system-preview--talent img { top: -21.911%; }
+.ai-services-document .ai-system-preview--project { aspect-ratio: 1354 / 600; }
+.ai-services-document .ai-system-preview--project img { top: -131.3333%; }
+</style>
 </head>
 <body class="main-center no-sidebar ai-services-page" itemscope="" itemtype="http://schema.org/WebPage">
 <header class="header" itemscope="" itemtype="http://schema.org/WPHeader">
@@ -186,21 +196,31 @@
 <ul><li><a href="https://weixin.qq.com/sph/A28Axslm7P">系统学习猎头</a></li><li><a href="https://weixin.qq.com/sph/A2L606t3Uu">协助谈offer</a></li><li><a href="https://weixin.qq.com/sph/AQX39UwLJZ">模拟对话训练</a></li><li><a href="https://weixin.qq.com/sph/Asp363jItW">自我评估改进</a></li></ul>
 <p class="ai-resource-label"><b>使用技巧及介绍(文字版)</b>：</p>
 <p><a href="https://mp.weixin.qq.com/s/jMjLB3OSGRbl8ac3zO1jow">如何借助"张振的猎头智能体"系统提升猎头能力</a> </p>
-
-
-
-
 <section aria-labelledby="hunter-management-system">
 <h4 id="hunter-management-system">猎头业务管理系统</h4>
-<p>我为猎头陪跑会员搭了一套基于飞书多维表格的 AI 猎头业务管理系统，涵盖<strong>人才管理、公司管理、项目管理和业务看板</strong>。Agent 可以通过飞书 CLI 或 API，在授权范围内读写系统数据。</p>
-<h5>让 Agent 用上你积累的业务数据</h5>
-<ul class="ai-system-features">
-<li><strong>给人才打标签。</strong>围绕目标公司尽量找全相关人才，由 Agent 阅读简历，按一、二、三级专业方向分类，沉淀到人才库。</li>
-<li><strong>记住客户怎么选人。</strong>把成功入职的简历、被拒原因、面试反馈和用人偏好关联到客户、岗位和候选人，供下次匹配参考。</li>
-<li><strong>用职业轨迹找人。</strong>根据候选人曾经所在的公司、部门和岗位，看目标公司的人才通常从哪里来。服务新客户时，也能用这些线索缩小寻访范围。</li>
-</ul>
-<h5>按实际业务调整系统</h5>
-<p>团队可以按自己的需要增减字段、调整表结构和流程、增加业务看板。配合上面的猎头 Skill，可以把简历录入、人才分类和人岗匹配接到同一套业务数据上。</p>
+<p>我用飞书多维表格给猎头陪跑会员免费搭建了一套 AI 原生的猎头业务管理系统，涵盖<strong>人才管理、项目管理、公司管理和业务看板</strong>。</p>
+<h5>人才管理</h5>
+<p>把简历、公司、职位、专业方向和推荐记录放进同一份人才档案。Agent 可以读简历、按一到三级专业方向打标签。做新项目时，可以按标签筛人才，也能结合候选人的职业轨迹，看目标公司通常从哪些公司和部门招人。</p>
+<figure class="ai-system-figure">
+<a class="ai-system-preview ai-system-preview--talent" href="/images/ai-services/recruiting-system-wechat.png" rel="noopener" target="_blank">
+<img alt="猎头业务管理系统的人才库界面，展示人才档案、岗位方向和推荐进展" decoding="async" height="1424" loading="lazy" src="/images/ai-services/recruiting-system-wechat.png" width="1734"/>
+</a>
+</figure>
+<h5>项目管理</h5>
+<p>把客户、岗位、顾问和候选人关联到项目。按顾问、岗位、公司或流程阶段筛选，查看推荐、面试到入职各走到哪一步，也可以记录费率、薪资和应收回款。</p>
+<figure class="ai-system-figure">
+<a class="ai-system-preview ai-system-preview--project" href="/images/ai-services/recruiting-system-wechat.png" rel="noopener" target="_blank">
+<img alt="猎头业务管理系统的项目跟进界面，可按顾问、岗位、公司和流程阶段筛选" decoding="async" height="1424" loading="lazy" src="/images/ai-services/recruiting-system-wechat.png" width="1734"/>
+</a>
+</figure>
+<h5>公司管理和业务看板</h5>
+<p>为客户持续记录用人偏好、面试反馈、拒绝原因和成功入职案例。相似岗位再次启动时，Agent 可以调用这些记录，结合 JD 判断人选。管理者也可以通过业务看板查看项目进展和应收回款。</p>
+<h5>这套系统可以开放接入，也能按业务调整</h5>
+<ol class="ai-system-features">
+<li><strong>接入你在用的 Agent。</strong>支持飞书 CLI 或 API 的 Agent，可以在授权范围内读写人才、公司和项目数据，持续把新资料和业务反馈用到下一次寻访与匹配中。</li>
+<li><strong>把系统改成你团队用得顺的样子。</strong>需要时，可以让 Agent 帮你增加业务字段、调整数据结构、优化流程或增加看板。团队按自己的工作方式搭建，业务变了，系统也能跟着改。</li>
+</ol>
+<p>这套开放的业务系统负责持续沉淀数据，再配合我已发布的 10 个猎头 Skill，可以让 Agent 把猎头方法用到从简历录入、人才分类到寻访、匹配和项目跟进的各个环节。</p>
 <p><a href="https://mp.weixin.qq.com/s/iLnEaBxwHEfBzaMqwVPj6A">为什么很多猎头用AI匹配简历,既不全又不准？</a></p>
 </section>
 </section>
@@ -211,8 +231,6 @@
 <p><a href="https://mp.weixin.qq.com/s/2JLnENHw_14fUKQ49eZrNQ">走进一家猎头公司,用AI把工作流重做了一遍</a></p>
 <p>加微信咨询价格：85963906</p>
 </section>
-
-
 </article></main>
 <footer class="footer" itemscope="" itemtype="http://schema.org/WPFooter">
 <ul class="social-links">
